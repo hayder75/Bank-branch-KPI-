@@ -87,7 +87,7 @@ export const DailyPaceChart: React.FC<DailyPaceChartProps> = ({ branchKpi }) => 
         <div className="relative h-44 flex items-end justify-between gap-2 sm:gap-3 px-1 border-b border-slate-200 dark:border-slate-700">
 
           {dayStats.map((item) => {
-            const isToday = item.day === 'Friday';
+            const isToday = item.day === new Date().toLocaleDateString('en-US', { weekday: 'long' });
             const expectedH = Math.max(3, (item.expectedPace / maxPct) * 100);
             const actualH = Math.max(item.isEntered ? 3 : 1.5, (item.cumPct / maxPct) * 100);
             const onTrack = item.cumPct >= item.expectedPace;

@@ -36,8 +36,8 @@ import {
   generateInitialCommitmentsAndProgress,
   generateInitialPromiseData
 } from '../data/mockData';
-import { computeBranchKpiRecord } from '../utils/calculations';
-import { computePlanPerformance, resolvePeriodRange, workingDaysBetween, roundMoney, todayISO } from '../utils/promiseEngine';
+import { computeBranchKpiRecord, calculatePerformanceStatus } from '../utils/calculations';
+import { computePlanPerformance, resolvePeriodRange, workingDaysBetween, roundMoney, todayISO, fromISODate } from '../utils/promiseEngine';
 
 interface AppContextType {
   currentUser: User;
@@ -99,6 +99,12 @@ interface AppContextType {
 
   // Promise Plan System
   promisePlans: PromisePlan[];
+  promiseAnchorDate: string;
+  setPromiseAnchorDate: (d: string) => void;
+  promiseWindowType: PromisePeriodType;
+  setPromiseWindowType: (t: PromisePeriodType) => void;
+  /** Legacy-shaped records (CalculatedBranchKpi) synthesized from the selected promise window */
+  promiseKpiRecords: CalculatedBranchKpi[];
   addPromisePlan: (input: { branchId: number; kpiId: number; anchorDate: string; periodType: PromisePeriodType; totalPromised: number }) => PromisePlan;
   deletePromisePlan: (planId: number) => void;
   cbsActuals: CbsDailyActual[];
@@ -231,6 +237,10 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const [promisePlans, setPromisePlans] = useState<PromisePlan[]>(initialPromiseData.promisePlans);
   const [cbsActuals, setCbsActuals] = useState<CbsDailyActual[]>(initialPromiseData.cbsActuals);
   const [cbsUploads, setCbsUploads] = useState<CbsUploadBatch[]>(initialPromiseData.cbsUploads);
+
+  // Selected promise window (drives every dashboard chart via promiseKpiRecords)
+  const [promiseAnchorDate, setPromiseAnchorDate] = useState<string>(todayISO());
+  const [promiseWindowType, setPromiseWindowType] = useState<PromisePeriodType>('WEEKLY');
 
   // UI state
   const [activeTab, setActiveTab] = useState<string>('dashboard');
@@ -490,8 +500,48 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     showToast(`Weekly commitments for ${kpiValues.length} KPIs successfully submitted!`, 'success');
   };
 
-  // Request commitment revision with mandatory reason and audit record
+  // Request commitment revision with mandatory reason and audit record.
+  // Works for BOTH systems: promise plans (new) and weekly commitments (legacy).
   const requestCommitmentRevision = (commitmentId: number, newValue: number, reason: string) => {
+    const planIdx = promisePlans.findIndex(p => p.id === commitmentId);
+    if (planIdx >= 0) {
+      const plan = promisePlans[planIdx];
+      if (todayISO() > plan.endDate) {
+        showToast('Closed promises cannot be revised.', 'warning');
+        return;
+      }
+      const oldVal = plan.totalPromised;
+      const kpiDef = kpis.find(k => k.id === plan.kpiId);
+      const newDailyTarget = kpiDef?.isCurrency === false
+        ? Math.max(1, Math.round(newValue / plan.workingDayCount))
+        : roundMoney(newValue / plan.workingDayCount);
+      const updated = [...promisePlans];
+      updated[planIdx] = { ...plan, totalPromised: newValue, dailyTarget: newDailyTarget };
+      setPromisePlans(updated);
+
+      const newHistory: CommitmentHistory = {
+        id: Date.now(),
+        commitmentId: plan.id,
+        oldValue: oldVal,
+        newValue,
+        changedByUserId: currentUser.id,
+        changedByName: currentUser.fullName,
+        reason,
+        createdAt: new Date().toISOString(),
+      };
+      setHistories(prev => [newHistory, ...prev]);
+      logAuditEvent(
+        'PROMISE_PLAN_REVISED',
+        'promise_plans',
+        plan.id,
+        `Revised ${plan.periodType.toLowerCase()} promise from ${oldVal.toLocaleString()} to ${newValue.toLocaleString()} (daily target now ${newDailyTarget.toLocaleString()} × ${plan.workingDayCount}). Reason: ${reason}`,
+        JSON.stringify({ totalPromised: oldVal }),
+        JSON.stringify({ totalPromised: newValue })
+      );
+      showToast(`Promise revised to ${newValue.toLocaleString()} — daily target updated.`, 'success');
+      return;
+    }
+
     const commitmentIdx = commitments.findIndex(c => c.id === commitmentId);
     if (commitmentIdx === -1) return;
 
@@ -788,6 +838,67 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     showToast('Upload batch removed along with its daily figures.', 'info');
   };
 
+  // Legacy-shaped records for the SELECTED promise window — powers all role dashboards
+  // (KPI cards, DailyPaceChart, notes, follow-ups) with live promise/CBS data.
+  const promiseKpiRecords = useMemo<CalculatedBranchKpi[]>(() => {
+    const range = resolvePeriodRange(promiseAnchorDate, promiseWindowType);
+    const out: CalculatedBranchKpi[] = [];
+
+    promisePlans.forEach(plan => {
+      if (plan.startDate !== range.startDate || plan.endDate !== range.endDate) return;
+      const kpi = kpis.find(k => k.id === plan.kpiId);
+      const branch = branches.find(b => b.id === plan.branchId);
+      if (!kpi || !branch || !kpi.isActive) return;
+
+      const perf = computePlanPerformance(plan, kpi, branch, cbsActuals, thresholds);
+
+      const dailyEntries: Record<DayOfWeek, DailyProgress | undefined> = {
+        Monday: undefined, Tuesday: undefined, Wednesday: undefined,
+        Thursday: undefined, Friday: undefined, Saturday: undefined,
+      };
+      cbsActuals.forEach(a => {
+        if (a.branchId !== plan.branchId || a.kpiId !== plan.kpiId) return;
+        if (a.date < plan.startDate || a.date > plan.endDate) return;
+        const dayName = fromISODate(a.date).toLocaleDateString('en-US', { weekday: 'long' }) as DayOfWeek;
+        dailyEntries[dayName] = {
+          id: a.id,
+          commitmentId: plan.id,
+          entryDate: a.date,
+          dayOfWeek: dayName,
+          dailyValue: a.amount,
+          submittedByUserId: 0,
+          recordedAt: '',
+        };
+      });
+
+      out.push({
+        commitment: {
+          id: plan.id,
+          periodId: 0,
+          branchId: plan.branchId,
+          kpiId: plan.kpiId,
+          committedValue: plan.totalPromised,
+          submittedByUserId: plan.submittedByUserId,
+          submittedAt: plan.createdAt,
+          status: 'Submitted',
+        },
+        kpi,
+        branch,
+        dailyEntries,
+        cumulativeActual: perf.actualToDate,
+        achievementPct: perf.achievementPct,
+        gap: perf.actualToDate - plan.totalPromised,
+        expectedPacePct: perf.expectedPacePct,
+        paceVariance: perf.variancePct,
+        status: calculatePerformanceStatus(perf.achievementPct, perf.expectedPacePct, thresholds),
+        notes: notes.filter(n => n.commitmentId === plan.id),
+        history: histories.filter(h => h.commitmentId === plan.id),
+      });
+    });
+
+    return out.sort((a, b) => a.kpi.displayOrder - b.kpi.displayOrder);
+  }, [promisePlans, cbsActuals, kpis, branches, notes, histories, thresholds, promiseAnchorDate, promiseWindowType]);
+
   // Live comparison of every promise vs CBS actuals (scoped to role happens in views)
   const promisePerformance = useMemo<PromisePlanPerformance[]>(() => {
     return promisePlans
@@ -900,6 +1011,11 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         calculatedBranchKpis,
         filteredBranches,
         promisePlans,
+        promiseAnchorDate,
+        setPromiseAnchorDate,
+        promiseWindowType,
+        setPromiseWindowType,
+        promiseKpiRecords,
         addPromisePlan,
         deletePromisePlan,
         cbsActuals,

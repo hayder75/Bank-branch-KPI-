@@ -9,7 +9,7 @@ import { useApp } from '../context/AppContext';
 import { exportToCsv, formatValue, getStatusBadgeInfo } from '../utils/calculations';
 
 export const ReportsView: React.FC = () => {
-  const { calculatedBranchKpis, branches, kpis, areas, activePeriod, currentUser } = useApp();
+  const { promiseKpiRecords, branches, kpis, areas, activePeriod, currentUser } = useApp();
 
   const [selectedKpiId, setSelectedKpiId] = useState<number>(1);
   const [selectedAreaId, setSelectedAreaId] = useState<string>('ALL');
@@ -27,7 +27,7 @@ export const ReportsView: React.FC = () => {
   const isAreaManager = currentUser.role === 'AREA_MANAGER';
 
   const reportRecords = useMemo(() => {
-    return calculatedBranchKpis.filter(r => {
+    return promiseKpiRecords.filter(r => {
       if (r.kpi.id !== activeKpi.id) return false;
 
       // 1. Role-Based Scope Isolation
@@ -53,7 +53,7 @@ export const ReportsView: React.FC = () => {
       }
       return true;
     }).sort((a, b) => b.achievementPct - a.achievementPct);
-  }, [calculatedBranchKpis, activeKpi.id, selectedAreaId, searchQuery, currentUser, isBranchPersonnel, isClusterOfficer, isAreaManager]);
+  }, [promiseKpiRecords, activeKpi.id, selectedAreaId, searchQuery, currentUser, isBranchPersonnel, isClusterOfficer, isAreaManager]);
 
   const assignedBranch = useMemo(() => {
     return branches.find(b => b.id === currentUser.assignedBranchId) || branches[0];

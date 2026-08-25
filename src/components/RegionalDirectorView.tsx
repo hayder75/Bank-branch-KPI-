@@ -21,7 +21,7 @@ export const RegionalDirectorView: React.FC = () => {
     areas,
     branches,
     kpis,
-    calculatedBranchKpis,
+    promiseKpiRecords,
     selectedDrillDownBranchId,
     setSelectedDrillDownBranchId,
     selectedDrillDownAreaId,
@@ -44,7 +44,7 @@ export const RegionalDirectorView: React.FC = () => {
   }, [kpis, kpiFilterId]);
 
   const regionalStats = useMemo(() => {
-    const kpiRecords = calculatedBranchKpis.filter(r => r.kpi.id === activeKpiDef.id);
+    const kpiRecords = promiseKpiRecords.filter(r => r.kpi.id === activeKpiDef.id);
     const totalBranches = branches.length;
     const totalCommitment = kpiRecords.reduce((sum, r) => sum + r.commitment.committedValue, 0);
     const totalActual = kpiRecords.reduce((sum, r) => sum + r.cumulativeActual, 0);
@@ -67,11 +67,11 @@ export const RegionalDirectorView: React.FC = () => {
       countAtRisk,
       countBehind,
     };
-  }, [calculatedBranchKpis, branches.length, activeKpiDef.id]);
+  }, [promiseKpiRecords, branches.length, activeKpiDef.id]);
 
   // Weekly cumulative curve for the sparkline (region-wide, active KPI)
   const regionalSparkValues = useMemo(() => {
-    const kpiRecords = calculatedBranchKpis.filter(r => r.kpi.id === activeKpiDef.id);
+    const kpiRecords = promiseKpiRecords.filter(r => r.kpi.id === activeKpiDef.id);
     const days: ('Monday' | 'Tuesday' | 'Wednesday' | 'Thursday' | 'Friday' | 'Saturday')[] =
       ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
     let running = 0;
@@ -79,12 +79,12 @@ export const RegionalDirectorView: React.FC = () => {
       running += kpiRecords.reduce((s, r) => s + (r.dailyEntries[d]?.dailyValue || 0), 0);
       return running;
     });
-  }, [calculatedBranchKpis, activeKpiDef.id]);
+  }, [promiseKpiRecords, activeKpiDef.id]);
 
   const areaStats = useMemo(() => {
     return areas.map(area => {
       const areaBranches = branches.filter(b => b.areaId === area.id);
-      const areaRecords = calculatedBranchKpis.filter(
+      const areaRecords = promiseKpiRecords.filter(
         r => r.branch.areaId === area.id && r.kpi.id === activeKpiDef.id
       );
       const totalCommitment = areaRecords.reduce((sum, r) => sum + r.commitment.committedValue, 0);
@@ -101,10 +101,10 @@ export const RegionalDirectorView: React.FC = () => {
         atRiskCount,
       };
     });
-  }, [areas, branches, calculatedBranchKpis, activeKpiDef.id]);
+  }, [areas, branches, promiseKpiRecords, activeKpiDef.id]);
 
   const filteredBranchRecords = useMemo(() => {
-    return calculatedBranchKpis.filter(r => {
+    return promiseKpiRecords.filter(r => {
       if (r.kpi.id !== activeKpiDef.id) return false;
       if (selectedDrillDownAreaId && r.branch.areaId !== selectedDrillDownAreaId) return false;
       if (statusFilter !== 'ALL' && r.status !== statusFilter) return false;
@@ -118,14 +118,14 @@ export const RegionalDirectorView: React.FC = () => {
       }
       return true;
     });
-  }, [calculatedBranchKpis, activeKpiDef.id, selectedDrillDownAreaId, statusFilter, searchQuery]);
+  }, [promiseKpiRecords, activeKpiDef.id, selectedDrillDownAreaId, statusFilter, searchQuery]);
 
   const selectedBranchRecord = useMemo(() => {
     if (!selectedDrillDownBranchId) return null;
-    return calculatedBranchKpis.find(
+    return promiseKpiRecords.find(
       r => r.branch.id === selectedDrillDownBranchId && r.kpi.id === activeKpiDef.id
     ) || null;
-  }, [calculatedBranchKpis, selectedDrillDownBranchId, activeKpiDef.id]);
+  }, [promiseKpiRecords, selectedDrillDownBranchId, activeKpiDef.id]);
 
   const handleAddSupervisorNoteSubmit = (e: React.FormEvent) => {
     e.preventDefault();

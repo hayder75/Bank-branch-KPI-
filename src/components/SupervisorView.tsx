@@ -19,7 +19,7 @@ export const SupervisorView: React.FC = () => {
     clusters,
     branches,
     kpis,
-    calculatedBranchKpis,
+    promiseKpiRecords,
     selectedDrillDownBranchId,
     setSelectedDrillDownBranchId,
     addSupervisorNote,
@@ -57,7 +57,7 @@ export const SupervisorView: React.FC = () => {
   }, [currentUser, clusters, scopedArea, isClusterOfficer]);
 
   const scopedBranchRecords = useMemo(() => {
-    return calculatedBranchKpis.filter(r => {
+    return promiseKpiRecords.filter(r => {
       if (r.kpi.id !== activeKpi.id) return false;
       if (isClusterOfficer) {
         if (r.branch.clusterId !== currentUser.assignedClusterId) return false;
@@ -73,7 +73,7 @@ export const SupervisorView: React.FC = () => {
       }
       return true;
     });
-  }, [calculatedBranchKpis, activeKpi.id, currentUser, scopedArea, selectedClusterFilter, isClusterOfficer, searchQuery]);
+  }, [promiseKpiRecords, activeKpi.id, currentUser, scopedArea, selectedClusterFilter, isClusterOfficer, searchQuery]);
 
   const selectedRecord = useMemo(() => {
     if (selectedDrillDownBranchId) {
