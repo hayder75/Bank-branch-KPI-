@@ -93,9 +93,9 @@ export const BranchManagerView: React.FC = () => {
         <div className="min-w-0">
           <h2 className="text-sm sm:text-base font-extrabold tracking-tight text-slate-900 dark:text-white truncate">
             {currentBranch.name}
-            <span className="ml-2 text-[10px] font-mono text-slate-400">{currentBranch.code || 'no code'}</span>
+            <span className="ml-2 text-[11px] font-mono text-slate-400">{currentBranch.code || 'no code'}</span>
           </h2>
-          <p className="text-[10px] text-slate-400 mt-0.5 truncate">
+          <p className="text-[11px] text-slate-400 mt-0.5 truncate">
             Your promises vs CBS collections · {winRange.startDate} → {winRange.endDate}
           </p>
         </div>
@@ -105,14 +105,14 @@ export const BranchManagerView: React.FC = () => {
             <select
               value={currentBranch.id}
               onChange={(e) => setSelectedDrillDownBranchId(parseInt(e.target.value, 10))}
-              className="max-w-[150px] sm:max-w-[220px] bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-700 rounded-lg px-2 py-1.5 text-[11px] font-semibold focus:outline-none cursor-pointer truncate"
+              className="max-w-[150px] sm:max-w-[220px] bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-700 rounded-lg px-2 py-1.5 text-[12px] font-semibold focus:outline-none cursor-pointer truncate"
             >
               {branches.map(b => (
                 <option key={b.id} value={b.id}>{b.name}{b.code ? ` (${b.code})` : ''}</option>
               ))}
             </select>
           )}
-          <span className={`shrink-0 px-2 py-1 rounded-lg text-[10px] font-bold border ${
+          <span className={`shrink-0 px-2 py-1 rounded-lg text-[11px] font-bold border ${
             planIsClosed
               ? 'bg-slate-100 text-slate-500 border-slate-200 dark:bg-slate-900 dark:text-slate-400 dark:border-slate-800'
               : 'bg-emerald-50 text-emerald-700 border-emerald-200 dark:bg-emerald-950/40 dark:text-emerald-300 dark:border-emerald-800'
@@ -144,16 +144,16 @@ export const BranchManagerView: React.FC = () => {
         <>
           <div className="grid grid-cols-2 gap-2">
             <div className="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 p-3">
-              <p className="text-[9px] font-bold uppercase tracking-wide text-slate-400">Promised</p>
-              <p className="text-base sm:text-lg font-extrabold text-slate-900 dark:text-white mt-0.5 tabular-nums">{formatValue(totals.promised, records[0].kpi)}</p>
-              <p className="text-[9px] text-slate-400">{records.length} KPI{records.length !== 1 ? 's' : ''} · {wdays.length} working days</p>
+              <p className="text-[10px] font-bold uppercase tracking-wide text-slate-400">Promised</p>
+              <p className="text-lg sm:text-xl font-extrabold text-slate-900 dark:text-white mt-0.5 tabular-nums">{formatValue(totals.promised, records[0].kpi)}</p>
+              <p className="text-[10px] text-slate-400">{records.length} KPI{records.length !== 1 ? 's' : ''} · {wdays.length} working days</p>
             </div>
             <div className="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 p-3">
-              <p className="text-[9px] font-bold uppercase tracking-wide text-slate-400">Collected (CBS)</p>
-              <p className={`text-base sm:text-lg font-extrabold mt-0.5 tabular-nums ${
+              <p className="text-[10px] font-bold uppercase tracking-wide text-slate-400">Collected (CBS)</p>
+              <p className={`text-lg sm:text-xl font-extrabold mt-0.5 tabular-nums ${
                 achievement - pacePct >= -5 ? 'text-emerald-600 dark:text-emerald-400' : achievement - pacePct >= -15 ? 'text-amber-600 dark:text-amber-400' : 'text-rose-500'
               }`}>{formatValue(totals.collected, records[0].kpi)}</p>
-              <p className={`text-[9px] font-semibold ${
+              <p className={`text-[10px] font-semibold ${
                 achievement - pacePct >= -5 ? 'text-emerald-600 dark:text-emerald-400' : achievement - pacePct >= -15 ? 'text-amber-600 dark:text-amber-400' : 'text-rose-500'
               }`}>{achievement.toFixed(0)}% vs {pacePct.toFixed(0)}% pace</p>
             </div>
@@ -174,7 +174,7 @@ export const BranchManagerView: React.FC = () => {
                     <button
                       onClick={() => setRevisionRecord(r)}
                       disabled={planIsClosed}
-                      className="shrink-0 h-7 px-2 text-[10px] font-bold rounded-md bg-slate-50 dark:bg-slate-800 text-slate-500 hover:text-slate-800 dark:hover:text-slate-200 border border-slate-200/80 dark:border-slate-700 transition inline-flex items-center gap-1 cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
+                      className="shrink-0 h-7 px-2 text-[11px] font-bold rounded-md bg-slate-50 dark:bg-slate-800 text-slate-500 hover:text-slate-800 dark:hover:text-slate-200 border border-slate-200/80 dark:border-slate-700 transition inline-flex items-center gap-1 cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
                     >
                       <Edit3 className="w-3 h-3" />Revise
                     </button>
@@ -184,7 +184,7 @@ export const BranchManagerView: React.FC = () => {
                     <span className="text-lg font-extrabold tabular-nums text-slate-900 dark:text-white">
                       {formatValue(r.cumulativeActual, r.kpi)}
                     </span>
-                    <span className="text-[10px] text-slate-400 tabular-nums">
+                    <span className="text-[11px] text-slate-400 tabular-nums">
                       of {formatValue(r.commitment.committedValue, r.kpi)}
                     </span>
                     <span className={`text-sm font-extrabold tabular-nums ${textColor}`}>{pct.toFixed(0)}%</span>
@@ -208,7 +208,7 @@ export const BranchManagerView: React.FC = () => {
                       const future = dIso > today;
                       return (
                         <div key={dIso} className="text-center">
-                          <div className={`h-8 rounded-md flex items-center justify-center text-[8px] font-bold ${
+                          <div className={`h-8 rounded-md flex items-center justify-center text-[10px] font-bold ${
                             future ? 'bg-slate-50 dark:bg-slate-950 text-slate-300 dark:text-slate-700 border border-dashed border-slate-200 dark:border-slate-800'
                             : hit ? 'bg-emerald-500 text-white'
                             : partial ? 'bg-amber-400/90 text-white'
@@ -216,13 +216,13 @@ export const BranchManagerView: React.FC = () => {
                           }`} title={`${dayName}: ${val.toLocaleString()} collected · target ${Math.round(targetDay).toLocaleString()}`}>
                             {future ? '·' : val > 0 ? `${Math.round((val / targetDay) * 100)}%` : '0%'}
                           </div>
-                          <span className="block text-[8px] text-slate-400 mt-0.5">{fromISODate(dIso).getDate()}</span>
+                          <span className="block text-[10px] text-slate-400 mt-0.5">{fromISODate(dIso).getDate()}</span>
                         </div>
                       );
                     })}
                   </div>
 
-                  <p className="text-[9px] text-slate-400">
+                  <p className="text-[10px] text-slate-400">
                     Daily target {formatValue(r.commitment.committedValue / wdays.length, r.kpi)} × {wdays.length} working days · Sundays excluded · figures from Admin CBS uploads
                   </p>
                 </div>
@@ -237,13 +237,13 @@ export const BranchManagerView: React.FC = () => {
                 <MessageSquare className="w-3.5 h-3.5 text-slate-400" />
                 Notes & Follow-ups
               </h4>
-              <span className="text-[9px] font-bold px-1.5 py-0.5 rounded-md bg-slate-50 dark:bg-slate-800 border border-slate-100 dark:border-slate-700 text-slate-500">
+              <span className="text-[10px] font-bold px-1.5 py-0.5 rounded-md bg-slate-50 dark:bg-slate-800 border border-slate-100 dark:border-slate-700 text-slate-500">
                 {branchNotes.length}
               </span>
             </div>
 
             {branchNotes.length === 0 ? (
-              <div className="text-center py-4 text-[11px] text-slate-400 border border-dashed border-slate-200 dark:border-slate-700 rounded-lg">
+              <div className="text-center py-4 text-[12px] text-slate-400 border border-dashed border-slate-200 dark:border-slate-700 rounded-lg">
                 No notes yet — your Area Manager and Regional Director post follow-ups here.
               </div>
             ) : (
@@ -251,18 +251,18 @@ export const BranchManagerView: React.FC = () => {
                 {branchNotes.map(note => {
                   const isSupervisor = note.noteType === 'SUPERVISOR_FOLLOW_UP' || note.noteType === 'EXECUTIVE_FLAG';
                   return (
-                    <div key={note.id} className={`p-2.5 rounded-lg border text-[11px] space-y-1 ${
+                    <div key={note.id} className={`p-2.5 rounded-lg border text-[12px] space-y-1 ${
                       isSupervisor
                         ? 'bg-amber-50/70 dark:bg-amber-900/10 border-amber-200/70 dark:border-amber-800/60'
                         : 'bg-slate-50 dark:bg-slate-800/50 border-slate-100 dark:border-slate-700'
                     }`}>
                       <div className="flex items-center justify-between">
-                        <span className={`px-1.5 py-0.5 rounded text-[8px] font-bold uppercase tracking-wide ${
+                        <span className={`px-1.5 py-0.5 rounded text-[10px] font-bold uppercase tracking-wide ${
                           isSupervisor ? 'bg-amber-100 dark:bg-amber-900/30 text-amber-800 dark:text-amber-300' : 'bg-blue-100 dark:bg-blue-900/30 text-blue-700 dark:text-blue-300'
                         }`}>
                           {isSupervisor ? 'Follow-up' : 'Branch'}
                         </span>
-                        <span className="text-[9px] text-slate-400">
+                        <span className="text-[10px] text-slate-400">
                           {new Date(note.createdAt).toLocaleDateString([], { month: 'short', day: 'numeric' })} · {note.authorName}
                         </span>
                       </div>

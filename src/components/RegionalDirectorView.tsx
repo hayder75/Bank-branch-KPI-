@@ -197,13 +197,13 @@ export const RegionalDirectorView: React.FC = () => {
           <h2 className="text-sm sm:text-base font-extrabold tracking-tight text-slate-900 dark:text-white truncate">
             Welcome, {firstName}
           </h2>
-          <p className="text-[10px] text-slate-400 mt-0.5 truncate">
+          <p className="text-[11px] text-slate-400 mt-0.5 truncate">
             Southern Region · all branches' promises vs CBS collections
           </p>
         </div>
         <button
           onClick={() => setPickerOpen(v => !v)}
-          className={`shrink-0 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-[11px] font-bold border transition cursor-pointer ${
+          className={`shrink-0 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-[12px] font-bold border transition cursor-pointer ${
             pickerOpen ? 'bg-blue-600 text-white border-blue-600' : 'bg-white dark:bg-slate-900 text-slate-500 hover:text-slate-800 dark:hover:text-slate-200 border-slate-200/80 dark:border-slate-700'
           }`}
         >
@@ -230,7 +230,7 @@ export const RegionalDirectorView: React.FC = () => {
           <button
             key={k.id}
             onClick={() => setKpiFilterId(k.id)}
-            className={`px-3 py-1.5 rounded-lg text-[11px] font-bold border transition cursor-pointer ${
+            className={`px-3 py-1.5 rounded-lg text-[12px] font-bold border transition cursor-pointer ${
               activeKpiDef.id === k.id
                 ? 'bg-slate-900 dark:bg-blue-600 text-white border-slate-900 dark:border-blue-600 shadow-sm'
                 : 'bg-white dark:bg-slate-900 text-slate-500 hover:text-slate-800 dark:hover:text-slate-200 border-slate-200/80 dark:border-slate-700'
@@ -263,7 +263,7 @@ export const RegionalDirectorView: React.FC = () => {
                 <div className="text-2xl font-extrabold text-slate-900 dark:text-white tracking-tight">
                   {card.value}
                 </div>
-                <div className="mt-1 text-[11px] font-semibold flex items-center gap-1.5">
+                <div className="mt-1 text-[12px] font-semibold flex items-center gap-1.5">
                   {card.deltaTone === 'up' && <span className="text-emerald-600 dark:text-emerald-400">▲</span>}
                   {card.deltaTone === 'down' && <span className="text-rose-500">▼</span>}
                   <span className={card.deltaTone === 'neutral' ? 'text-slate-400' : card.deltaTone === 'up' ? 'text-emerald-600 dark:text-emerald-400' : 'text-rose-500'}>
@@ -300,10 +300,10 @@ export const RegionalDirectorView: React.FC = () => {
                   </span>
                   <div className="min-w-0 leading-tight">
                     <div className="text-[13px] font-bold text-slate-900 dark:text-white truncate">{item.area.name}</div>
-                    <div className="text-[11px] text-slate-400 truncate">{item.area.managerName}</div>
+                    <div className="text-[12px] text-slate-400 truncate">{item.area.managerName}</div>
                   </div>
                 </div>
-                <span className="text-[10px] font-bold px-2 py-0.5 rounded-md bg-slate-50 dark:bg-slate-800 text-slate-500 dark:text-slate-400 border border-slate-100 dark:border-slate-700 shrink-0">
+                <span className="text-[11px] font-bold px-2 py-0.5 rounded-md bg-slate-50 dark:bg-slate-800 text-slate-500 dark:text-slate-400 border border-slate-100 dark:border-slate-700 shrink-0">
                   {item.branchCount} Branches
                 </span>
               </div>
@@ -317,7 +317,7 @@ export const RegionalDirectorView: React.FC = () => {
                 </span>
               </div>
 
-              <div className="mt-2 flex items-center justify-between text-[11px]">
+              <div className="mt-2 flex items-center justify-between text-[12px]">
                 <span className="text-slate-400">vs {formatValue(item.totalCommitment, activeKpiDef)} plan</span>
                 {item.atRiskCount > 0 ? (
                   <span className="text-amber-600 dark:text-amber-400 font-semibold">{item.atRiskCount} at risk</span>
@@ -339,7 +339,7 @@ export const RegionalDirectorView: React.FC = () => {
 
             <div className="flex items-center justify-between gap-2">
               <h3 className="text-sm font-bold text-slate-900 dark:text-white">Branch Performance</h3>
-              <span className="text-[11px] text-slate-400 font-medium">{filteredBranchRecords.length} branches</span>
+              <span className="text-[12px] text-slate-400 font-medium">{filteredBranchRecords.length} branches</span>
             </div>
 
             {/* Search & filters */}
@@ -361,7 +361,7 @@ export const RegionalDirectorView: React.FC = () => {
                   <button
                     key={st}
                     onClick={() => setStatusFilter(st)}
-                    className={`px-2.5 py-1.5 rounded-md font-semibold text-[11px] whitespace-nowrap transition cursor-pointer ${
+                    className={`px-2.5 py-1.5 rounded-md font-semibold text-[12px] whitespace-nowrap transition cursor-pointer ${
                       statusFilter === st
                         ? 'bg-slate-900 dark:bg-blue-600 text-white'
                         : 'bg-slate-50 dark:bg-slate-800 text-slate-500 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-700'
@@ -374,9 +374,9 @@ export const RegionalDirectorView: React.FC = () => {
             </div>
 
             {/* Table — fits phone screens, no side-scroll */}
-            <table className="w-full text-left text-[11px]">
+            <table className="w-full text-left text-[12px]">
               <thead>
-                <tr className="bg-slate-50/80 dark:bg-slate-800/60 text-[9px] uppercase tracking-wider font-bold text-slate-400 rounded-lg">
+                <tr className="bg-slate-50/80 dark:bg-slate-800/60 text-[10px] uppercase tracking-wider font-bold text-slate-400 rounded-lg">
                   <th className="py-2 px-2 first:rounded-l-md">Branch</th>
                   <th className="py-2 px-2 text-right">Target</th>
                   <th className="py-2 px-2 text-right">Actual</th>
@@ -403,7 +403,7 @@ export const RegionalDirectorView: React.FC = () => {
                           <div className="font-bold text-slate-900 dark:text-white truncate max-w-[110px] sm:max-w-none">
                             {record.branch.name}
                           </div>
-                          <div className="text-[9px] text-slate-400 mt-0.5 truncate max-w-[110px] sm:max-w-none">
+                          <div className="text-[10px] text-slate-400 mt-0.5 truncate max-w-[110px] sm:max-w-none">
                             {record.branch.code || 'no code'}<span className="hidden sm:inline"> · {record.branch.managerName}</span>
                           </div>
                         </td>
@@ -423,7 +423,7 @@ export const RegionalDirectorView: React.FC = () => {
                         </td>
 
                         <td className="py-2 px-1.5 text-right">
-                          <span className={`px-1.5 py-0.5 rounded-md text-[8px] font-bold border inline-block whitespace-nowrap ${statusBadge.badgeClass}`}>
+                          <span className={`px-1.5 py-0.5 rounded-md text-[10px] font-bold border inline-block whitespace-nowrap ${statusBadge.badgeClass}`}>
                             {statusBadge.label}
                           </span>
                         </td>
@@ -450,10 +450,10 @@ export const RegionalDirectorView: React.FC = () => {
                       <h3 className="text-sm font-bold text-slate-900 dark:text-white truncate">
                         {selectedBranchRecord.branch.name}
                       </h3>
-                      <p className="text-[11px] text-slate-400 mt-0.5">Focus branch · {selectedBranchRecord.branch.code}</p>
+                      <p className="text-[12px] text-slate-400 mt-0.5">Focus branch · {selectedBranchRecord.branch.code}</p>
                     </div>
                   </div>
-                  <span className={`px-2 py-0.5 rounded-md text-[10px] font-bold border shrink-0 ${getStatusBadgeInfo(selectedBranchRecord.status).badgeClass}`}>
+                  <span className={`px-2 py-0.5 rounded-md text-[11px] font-bold border shrink-0 ${getStatusBadgeInfo(selectedBranchRecord.status).badgeClass}`}>
                     {getStatusBadgeInfo(selectedBranchRecord.status).label}
                   </span>
                 </div>

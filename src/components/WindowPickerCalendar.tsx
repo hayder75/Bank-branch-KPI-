@@ -48,7 +48,7 @@ export const WindowPickerCalendar: React.FC<WindowPickerCalendarProps> = ({
             <button
               key={w}
               onClick={() => onToggleWindow(w)}
-              className={`px-2.5 py-1.5 rounded-md text-[11px] font-bold transition cursor-pointer ${
+              className={`px-2.5 py-1.5 rounded-md text-[12px] font-bold transition cursor-pointer ${
                 windowType === w ? 'bg-white dark:bg-slate-900 shadow-sm text-blue-600' : 'text-slate-400 hover:text-slate-600'
               }`}
             >
@@ -56,9 +56,9 @@ export const WindowPickerCalendar: React.FC<WindowPickerCalendarProps> = ({
             </button>
           ))}
         </div>
-        <div className="hidden md:block text-[10px] leading-tight text-slate-400 font-semibold uppercase tracking-wide">
+        <div className="hidden md:block text-[11px] leading-tight text-slate-400 font-semibold uppercase tracking-wide">
           <span className="block">Selected window</span>
-          <span className="block text-slate-600 dark:text-slate-300 normal-case text-[11px]">
+          <span className="block text-slate-600 dark:text-slate-300 normal-case text-[12px]">
             {range.startDate} → {range.endDate} · {wdays.size} working days
           </span>
         </div>
@@ -70,7 +70,7 @@ export const WindowPickerCalendar: React.FC<WindowPickerCalendarProps> = ({
           <button onClick={() => shiftMonth(-1)} className="p-1 rounded-md hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-400 cursor-pointer" aria-label="Previous month">
             <ChevronLeft className="w-3.5 h-3.5" />
           </button>
-          <span className="text-[11px] font-bold text-slate-600 dark:text-slate-300">
+          <span className="text-[12px] font-bold text-slate-600 dark:text-slate-300">
             {fromISODate(`${viewYear}-${String(viewMonth + 1).padStart(2, '0')}-01`).toLocaleDateString('en-US', { month: 'long', year: 'numeric' })}
           </span>
           <button onClick={() => shiftMonth(1)} className="p-1 rounded-md hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-400 cursor-pointer" aria-label="Next month">
@@ -80,7 +80,7 @@ export const WindowPickerCalendar: React.FC<WindowPickerCalendarProps> = ({
 
         <div className="grid grid-cols-7 gap-1 mb-1">
           {['M', 'T', 'W', 'T', 'F', 'S', 'S'].map((d, i) => (
-            <div key={i} className={`text-center text-[9px] font-bold ${i === 6 ? 'text-slate-300 dark:text-slate-700' : 'text-slate-400'}`}>{d}</div>
+            <div key={i} className={`text-center text-[10px] font-bold ${i === 6 ? 'text-slate-300 dark:text-slate-700' : 'text-slate-400'}`}>{d}</div>
           ))}
         </div>
         <div className="grid grid-cols-7 gap-1">
@@ -99,7 +99,7 @@ export const WindowPickerCalendar: React.FC<WindowPickerCalendarProps> = ({
                 disabled={sunday}
                 onClick={() => onPick(iso)}
                 title={sunday ? 'Sunday — closed' : `${windowType === 'WEEKLY' ? 'Week' : 'Month'} of ${iso}`}
-                className={`h-7 rounded-md text-[10px] font-bold transition relative cursor-pointer disabled:cursor-not-allowed ${
+                className={`h-7 rounded-md text-[11px] font-bold transition relative cursor-pointer disabled:cursor-not-allowed ${
                   sunday
                     ? 'bg-slate-50 dark:bg-slate-950 text-slate-300 dark:text-slate-700'
                     : inWindow && isAnchorInWindow
@@ -118,7 +118,7 @@ export const WindowPickerCalendar: React.FC<WindowPickerCalendarProps> = ({
         </div>
       </div>
 
-      <p className="hidden lg:block text-[10px] text-slate-400 max-w-[130px] leading-relaxed shrink-0">
+      <p className="hidden lg:block text-[11px] text-slate-400 max-w-[130px] leading-relaxed shrink-0">
         Click any date — the KPI cards and charts switch to that week's or month's promises.
       </p>
     </div>

@@ -291,7 +291,7 @@ export const UploadCbsView: React.FC = () => {
           <FileSpreadsheet className="w-8 h-8 p-1.5 rounded-lg bg-emerald-50 dark:bg-emerald-950/40 text-emerald-600 shrink-0" />
           <span>
             <span className="block text-sm font-bold text-slate-900 dark:text-white">Download Excel Template</span>
-            <span className="block text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">Same layout as the daily CBS export · includes a "Valid Branches" reference sheet</span>
+            <span className="block text-[12px] text-slate-500 dark:text-slate-400 mt-0.5">Same layout as the daily CBS export · includes a "Valid Branches" reference sheet</span>
           </span>
           <FileDown className="w-4 h-4 ml-auto text-slate-300 group-hover:text-emerald-600" />
         </button>
@@ -299,7 +299,7 @@ export const UploadCbsView: React.FC = () => {
           <FileSpreadsheet className="w-8 h-8 p-1.5 rounded-lg bg-blue-50 dark:bg-blue-950/40 text-blue-600 shrink-0" />
           <span>
             <span className="block text-sm font-bold text-slate-900 dark:text-white">Download CSV Template</span>
-            <span className="block text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">Lightweight format — opens in Excel, Google Sheets or any editor</span>
+            <span className="block text-[12px] text-slate-500 dark:text-slate-400 mt-0.5">Lightweight format — opens in Excel, Google Sheets or any editor</span>
           </span>
           <FileDown className="w-4 h-4 ml-auto text-slate-300 group-hover:text-blue-600" />
         </button>
@@ -321,7 +321,7 @@ export const UploadCbsView: React.FC = () => {
           <>
             <UploadCloud className="w-8 h-8 text-slate-300" />
             <p className="text-sm font-bold text-slate-700 dark:text-slate-200">Drop the CBS file here or click to browse</p>
-            <p className="text-[11px] text-slate-400">Accepts .xlsx, .xls and .csv — first worksheet is read automatically</p>
+            <p className="text-[12px] text-slate-400">Accepts .xlsx, .xls and .csv — first worksheet is read automatically</p>
           </>
         )}
       </label>
@@ -352,11 +352,11 @@ export const UploadCbsView: React.FC = () => {
               )}
             </div>
             <div className="flex gap-2">
-              <button onClick={resetSelection} className="px-3 py-1.5 rounded-lg text-[11px] font-bold text-slate-500 hover:text-slate-800 dark:hover:text-slate-200 cursor-pointer">Discard</button>
+              <button onClick={resetSelection} className="px-3 py-1.5 rounded-lg text-[12px] font-bold text-slate-500 hover:text-slate-800 dark:hover:text-slate-200 cursor-pointer">Discard</button>
               <button
                 onClick={confirmImport}
                 disabled={committing || parsedRows.length === 0}
-                className="inline-flex items-center gap-1.5 px-4 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 disabled:opacity-40 text-white text-[11px] font-bold cursor-pointer"
+                className="inline-flex items-center gap-1.5 px-4 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 disabled:opacity-40 text-white text-[12px] font-bold cursor-pointer"
               >
                 {committing && <Loader2 className="w-3 h-3 animate-spin" />}
                 Confirm Import — Goes Live Immediately
@@ -367,7 +367,7 @@ export const UploadCbsView: React.FC = () => {
           <div className="max-h-72 overflow-auto">
             <table className="w-full text-xs">
               <thead className="sticky top-0 bg-slate-50 dark:bg-slate-950">
-                <tr className="text-left text-[10px] uppercase tracking-wide text-slate-400">
+                <tr className="text-left text-[11px] uppercase tracking-wide text-slate-400">
                   <th className="p-2.5 font-bold">Date</th>
                   <th className="p-2.5 font-bold">Branch</th>
                   <th className="p-2.5 font-bold">Code</th>
@@ -379,7 +379,7 @@ export const UploadCbsView: React.FC = () => {
                   <tr key={r.rowIndex} className="border-t border-slate-100 dark:border-slate-800">
                     <td className="p-2.5 text-slate-500">{r.date}</td>
                     <td className="p-2.5 font-semibold text-slate-700 dark:text-slate-200">{r.nameRaw}</td>
-                    <td className="p-2.5 font-mono text-[11px] text-slate-400">{r.codeRaw || '—'}</td>
+                    <td className="p-2.5 font-mono text-[12px] text-slate-400">{r.codeRaw || '—'}</td>
                     {activeKpis.map(k => (
                       <td key={k.id} className="p-2.5 text-right text-slate-600 dark:text-slate-300">{r.values[k.id]?.toLocaleString() ?? '—'}</td>
                     ))}
@@ -397,7 +397,7 @@ export const UploadCbsView: React.FC = () => {
             <div className="border-t border-slate-100 dark:border-slate-800 max-h-56 overflow-auto">
               <table className="w-full text-xs">
                 <thead className="sticky top-0 bg-rose-50 dark:bg-rose-950/30">
-                  <tr className="text-left text-[10px] uppercase tracking-wide text-rose-500">
+                  <tr className="text-left text-[11px] uppercase tracking-wide text-rose-500">
                     <th className="p-2.5 font-bold">Sheet Row</th>
                     <th className="p-2.5 font-bold">Branch Given</th>
                     <th className="p-2.5 font-bold">Reason Rejected</th>
@@ -436,7 +436,7 @@ export const UploadCbsView: React.FC = () => {
         </div>
         <table className="w-full text-xs">
           <thead>
-            <tr className="bg-slate-50 dark:bg-slate-950 text-left text-[10px] uppercase tracking-wide text-slate-400">
+            <tr className="bg-slate-50 dark:bg-slate-950 text-left text-[11px] uppercase tracking-wide text-slate-400">
               <th className="p-3 font-bold">File</th>
               <th className="p-3 font-bold">Business Date</th>
               <th className="p-3 font-bold">Uploaded By</th>

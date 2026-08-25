@@ -119,7 +119,7 @@ export const PromiseCalendarView: React.FC = () => {
     const chip = PERF_CHIP[status];
     const Icon = chip.icon;
     return (
-      <span className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full border text-[10px] font-bold ${chip.cls}`}>
+      <span className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full border text-[11px] font-bold ${chip.cls}`}>
         <Icon className="w-3 h-3" />{chip.label}
       </span>
     );
@@ -162,9 +162,9 @@ export const PromiseCalendarView: React.FC = () => {
           { label: 'This Month · Collected (CBS)', value: monthSum.actual, accent: 'text-emerald-600 dark:text-emerald-400' },
         ].map(c => (
           <div key={c.label} className="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 p-3.5">
-            <p className="text-[10px] font-bold tracking-wide uppercase text-slate-400">{c.label}</p>
+            <p className="text-[11px] font-bold tracking-wide uppercase text-slate-400">{c.label}</p>
             <p className={`text-base font-extrabold mt-1 ${c.accent}`}>{formatETB(c.value)}</p>
-            <p className="text-[10px] text-slate-400 mt-0.5">ETB</p>
+            <p className="text-[11px] text-slate-400 mt-0.5">ETB</p>
           </div>
         ))}
       </div>
@@ -181,7 +181,7 @@ export const PromiseCalendarView: React.FC = () => {
 
         <div className="grid grid-cols-7 gap-1.5 mb-1">
           {['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'].map(d => (
-            <div key={d} className={`text-center text-[10px] font-bold py-1 uppercase tracking-wide ${d === 'Sun' ? 'text-slate-300 dark:text-slate-700' : 'text-slate-400'}`}>{d}</div>
+            <div key={d} className={`text-center text-[11px] font-bold py-1 uppercase tracking-wide ${d === 'Sun' ? 'text-slate-300 dark:text-slate-700' : 'text-slate-400'}`}>{d}</div>
           ))}
         </div>
 
@@ -208,7 +208,7 @@ export const PromiseCalendarView: React.FC = () => {
                 }`}
               >
                 <div className="flex items-center justify-between">
-                  <span className={`text-[11px] font-bold ${isToday ? 'w-5 h-5 inline-flex items-center justify-center rounded-full bg-blue-600 text-white' : sunday ? 'text-slate-300 dark:text-slate-700' : closed ? 'text-slate-400' : 'text-slate-700 dark:text-slate-200'}`}>
+                  <span className={`text-[12px] font-bold ${isToday ? 'w-5 h-5 inline-flex items-center justify-center rounded-full bg-blue-600 text-white' : sunday ? 'text-slate-300 dark:text-slate-700' : closed ? 'text-slate-400' : 'text-slate-700 dark:text-slate-200'}`}>
                     {i + 1}
                   </span>
                   {sunday && <Sun className="w-3 h-3 text-slate-300 dark:text-slate-700" />}
@@ -219,17 +219,17 @@ export const PromiseCalendarView: React.FC = () => {
                       const kpi = activeKpis.find(k => k.id === p.kpiId);
                       const color = KPI_COLORS[(p.kpiId - 1) % KPI_COLORS.length];
                       return (
-                        <div key={p.id} className="flex items-center gap-1 text-[9px] leading-tight">
+                        <div key={p.id} className="flex items-center gap-1 text-[10px] leading-tight">
                           <span className="w-1.5 h-1.5 rounded-full shrink-0" style={{ backgroundColor: color }} />
                           <span className="font-semibold text-slate-600 dark:text-slate-300 truncate">{kpi?.code}</span>
                           <span className="text-slate-400 truncate">{formatETB(p.dailyTarget, true)}</span>
                         </div>
                       );
                     })}
-                    {dayPlans.length > 2 && <div className="text-[9px] text-slate-400 font-semibold pl-2.5">+{dayPlans.length - 2} more</div>}
+                    {dayPlans.length > 2 && <div className="text-[10px] text-slate-400 font-semibold pl-2.5">+{dayPlans.length - 2} more</div>}
                   </div>
                 )}
-                {sunday && <span className="absolute bottom-1 right-1.5 text-[8px] font-bold uppercase text-slate-300 dark:text-slate-700">Closed</span>}
+                {sunday && <span className="absolute bottom-1 right-1.5 text-[10px] font-bold uppercase text-slate-300 dark:text-slate-700">Closed</span>}
               </button>
             );
           })}
@@ -238,11 +238,11 @@ export const PromiseCalendarView: React.FC = () => {
         {/* Legend */}
         <div className="flex flex-wrap items-center gap-x-4 gap-y-1 mt-3 pt-3 border-t border-slate-100 dark:border-slate-800">
           {activeKpis.map((k, i) => (
-            <span key={k.id} className="inline-flex items-center gap-1.5 text-[10px] font-semibold text-slate-500 dark:text-slate-400">
+            <span key={k.id} className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-slate-500 dark:text-slate-400">
               <span className="w-2 h-2 rounded-full" style={{ backgroundColor: KPI_COLORS[i % KPI_COLORS.length] }} />{k.code}
             </span>
           ))}
-          <span className="text-[10px] text-slate-400 ml-auto">Click any working day to make a promise</span>
+          <span className="text-[11px] text-slate-400 ml-auto">Click any working day to make a promise</span>
         </div>
       </div>
 
@@ -260,7 +260,7 @@ export const PromiseCalendarView: React.FC = () => {
           <div className="grid sm:grid-cols-2 gap-3">
             {/* Period type */}
             <div>
-              <label className="block text-[10px] font-bold uppercase tracking-wide text-slate-400 mb-1.5">Period</label>
+              <label className="block text-[11px] font-bold uppercase tracking-wide text-slate-400 mb-1.5">Period</label>
               <div className="grid grid-cols-2 gap-1 bg-slate-100 dark:bg-slate-800 rounded-xl p-1">
                 {(['WEEKLY', 'MONTHLY'] as PromisePeriodType[]).map(t => (
                   <button
@@ -273,7 +273,7 @@ export const PromiseCalendarView: React.FC = () => {
                 ))}
               </div>
               {selRange && (
-                <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-2">
+                <p className="text-[12px] text-slate-500 dark:text-slate-400 mt-2">
                   <strong>{formatDayLabel(selRange.startDate)}</strong> → <strong>{formatDayLabel(selRange.endDate)}</strong>
                   {' '}· {selWorkingDays.length} working days <span className="text-slate-400">(Sundays excluded)</span>
                 </p>
@@ -282,7 +282,7 @@ export const PromiseCalendarView: React.FC = () => {
 
             {/* KPI */}
             <div>
-              <label className="block text-[10px] font-bold uppercase tracking-wide text-slate-400 mb-1.5">KPI</label>
+              <label className="block text-[11px] font-bold uppercase tracking-wide text-slate-400 mb-1.5">KPI</label>
               <select
                 value={kpiIdInput}
                 onChange={e => setKpiIdInput(parseInt(e.target.value, 10))}
@@ -291,7 +291,7 @@ export const PromiseCalendarView: React.FC = () => {
                 {activeKpis.map(k => <option key={k.id} value={k.id}>{k.name}</option>)}
               </select>
               {conflicting.length > 0 && (
-                <p className="text-[11px] text-amber-600 dark:text-amber-400 mt-1.5 font-semibold">
+                <p className="text-[12px] text-amber-600 dark:text-amber-400 mt-1.5 font-semibold">
                   An open promise already exists for this window — submitting replaces it.
                 </p>
               )}
@@ -300,7 +300,7 @@ export const PromiseCalendarView: React.FC = () => {
 
           {/* Amount */}
           <div>
-            <label className="block text-[10px] font-bold uppercase tracking-wide text-slate-400 mb-1.5">
+            <label className="block text-[11px] font-bold uppercase tracking-wide text-slate-400 mb-1.5">
               Total Promised Amount ({activeKpis.find(k => k.id === kpiIdInput)?.unit === 'ETB' ? 'ETB' : 'units'})
             </label>
             <input
@@ -342,13 +342,13 @@ export const PromiseCalendarView: React.FC = () => {
         <div className="px-4 py-3 border-b border-slate-100 dark:border-slate-800">
           <h3 className="text-sm font-bold text-slate-900 dark:text-white">
             All Promises — {branches.find(b => b.id === branchId)?.name}
-            <span className="ml-2 text-[10px] font-mono text-slate-400">{branches.find(b => b.id === branchId)?.code || 'no code'}</span>
+            <span className="ml-2 text-[11px] font-mono text-slate-400">{branches.find(b => b.id === branchId)?.code || 'no code'}</span>
           </h3>
         </div>
         <div className="overflow-x-auto">
           <table className="w-full text-xs">
             <thead>
-              <tr className="bg-slate-50 dark:bg-slate-950 text-left text-[10px] uppercase tracking-wide text-slate-400">
+              <tr className="bg-slate-50 dark:bg-slate-950 text-left text-[11px] uppercase tracking-wide text-slate-400">
                 <th className="p-3 font-bold">Window</th>
                 <th className="p-3 font-bold">KPI</th>
                 <th className="p-3 font-bold text-right">Promised</th>
@@ -368,24 +368,24 @@ export const PromiseCalendarView: React.FC = () => {
                 <tr key={r.plan.id} className="border-t border-slate-100 dark:border-slate-800 hover:bg-slate-50/60 dark:hover:bg-slate-800/30">
                   <td className="p-3 whitespace-nowrap">
                     <span className="font-bold text-slate-700 dark:text-slate-200">{r.plan.periodType}</span>
-                    <div className="text-[10px] text-slate-400">{r.plan.startDate} → {r.plan.endDate}</div>
+                    <div className="text-[11px] text-slate-400">{r.plan.startDate} → {r.plan.endDate}</div>
                   </td>
                   <td className="p-3">
                     <span className="inline-block w-2 h-2 rounded-full mr-1.5" style={{ backgroundColor: KPI_COLORS[(r.kpi.id - 1) % KPI_COLORS.length] }} />
                     <span className="font-semibold text-slate-600 dark:text-slate-300">{r.kpi.code}</span>
                   </td>
                   <td className="p-3 text-right font-bold text-slate-800 dark:text-slate-100">{formatETB(r.plan.totalPromised)}</td>
-                  <td className="p-3 text-right text-slate-500">{formatETB(r.plan.dailyTarget)}<span className="text-[9px] text-slate-400"> ×{r.workingDayCount}</span></td>
+                  <td className="p-3 text-right text-slate-500">{formatETB(r.plan.dailyTarget)}<span className="text-[10px] text-slate-400"> ×{r.workingDayCount}</span></td>
                   <td className="p-3 text-right font-semibold text-blue-600 dark:text-blue-400">{formatETB(r.actualToDate)}</td>
                   <td className="p-3 text-right">
                     <span className={`font-bold ${r.achievementPct >= 100 ? 'text-emerald-600' : r.variancePct >= -5 ? 'text-blue-600' : r.variancePct >= -15 ? 'text-amber-600' : 'text-rose-600'}`}>
                       {r.elapsedWorkingDays > 0 ? `${r.achievementPct.toFixed(0)}%` : '—'}
                     </span>
-                    <div className="text-[9px] text-slate-400">pace {r.expectedPacePct.toFixed(0)}%</div>
+                    <div className="text-[10px] text-slate-400">pace {r.expectedPacePct.toFixed(0)}%</div>
                   </td>
                   <td className="p-3">{renderPerfChip(r.status)}</td>
                   <td className="p-3">
-                    <span className={`inline-flex px-2 py-0.5 rounded-full border text-[10px] font-bold ${r.planStatus === 'Open' ? 'bg-emerald-50 text-emerald-700 border-emerald-200 dark:bg-emerald-950/40 dark:text-emerald-300 dark:border-emerald-800' : 'bg-slate-100 text-slate-500 border-slate-200 dark:bg-slate-900 dark:text-slate-400 dark:border-slate-800'}`}>
+                    <span className={`inline-flex px-2 py-0.5 rounded-full border text-[11px] font-bold ${r.planStatus === 'Open' ? 'bg-emerald-50 text-emerald-700 border-emerald-200 dark:bg-emerald-950/40 dark:text-emerald-300 dark:border-emerald-800' : 'bg-slate-100 text-slate-500 border-slate-200 dark:bg-slate-900 dark:text-slate-400 dark:border-slate-800'}`}>
                       {r.planStatus}
                     </span>
                   </td>

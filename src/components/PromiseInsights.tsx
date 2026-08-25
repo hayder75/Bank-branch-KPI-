@@ -179,7 +179,7 @@ export const PromiseInsights: React.FC<PromiseInsightsProps> = ({ fixedBranchId 
         <div className="inline-flex mt-3 bg-slate-100 dark:bg-slate-800 rounded-lg p-0.5">
           {(['WEEKLY', 'MONTHLY'] as const).map(w => (
             <button key={w} onClick={() => setWindowType(w)}
-              className={`px-3 py-1 rounded-md text-[11px] font-bold cursor-pointer ${windowType === w ? 'bg-white dark:bg-slate-900 shadow-sm text-slate-900 dark:text-white' : 'text-slate-400'}`}>
+              className={`px-3 py-1 rounded-md text-[12px] font-bold cursor-pointer ${windowType === w ? 'bg-white dark:bg-slate-900 shadow-sm text-slate-900 dark:text-white' : 'text-slate-400'}`}>
               {w === 'WEEKLY' ? 'Weekly' : 'Monthly'}
             </button>
           ))}
@@ -194,14 +194,14 @@ export const PromiseInsights: React.FC<PromiseInsightsProps> = ({ fixedBranchId 
     <div className="space-y-3">
       {/* Tiny header */}
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <p className="text-[11px] font-bold uppercase tracking-wide text-slate-400 flex items-center gap-1.5">
+        <p className="text-[12px] font-bold uppercase tracking-wide text-slate-400 flex items-center gap-1.5">
           <TrendingUp className="w-3.5 h-3.5 text-blue-600" />
           {scopeLabel} · {formatDayLabel(range.startDate)} → {formatDayLabel(range.endDate)}
         </p>
         <div className="inline-flex bg-slate-100 dark:bg-slate-800 rounded-lg p-0.5">
           {(['WEEKLY', 'MONTHLY'] as const).map(w => (
             <button key={w} onClick={() => setWindowType(w)}
-              className={`px-2.5 py-1 rounded-md text-[10px] font-bold transition cursor-pointer ${windowType === w ? 'bg-white dark:bg-slate-900 shadow-sm text-slate-900 dark:text-white' : 'text-slate-400 hover:text-slate-600'}`}>
+              className={`px-2.5 py-1 rounded-md text-[11px] font-bold transition cursor-pointer ${windowType === w ? 'bg-white dark:bg-slate-900 shadow-sm text-slate-900 dark:text-white' : 'text-slate-400 hover:text-slate-600'}`}>
               {w === 'WEEKLY' ? 'Weekly' : 'Monthly'}
             </button>
           ))}
@@ -211,26 +211,26 @@ export const PromiseInsights: React.FC<PromiseInsightsProps> = ({ fixedBranchId 
       {/* Key numbers — colored by health */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-2">
         <div className="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 p-3">
-          <p className="text-[9px] font-bold uppercase tracking-wide text-slate-400 flex items-center gap-1"><Target className="w-3 h-3" />Promised</p>
-          <p className="text-base sm:text-lg font-extrabold text-slate-900 dark:text-white mt-0.5 tabular-nums">{formatETB(stats.promised)}</p>
-          <p className="text-[9px] text-slate-400">{stats.ahead + stats.behind} promise{stats.ahead + stats.behind !== 1 ? 's' : ''}</p>
+          <p className="text-[10px] font-bold uppercase tracking-wide text-slate-400 flex items-center gap-1"><Target className="w-3 h-3" />Promised</p>
+          <p className="text-lg sm:text-xl font-extrabold text-slate-900 dark:text-white mt-0.5 tabular-nums">{formatETB(stats.promised)}</p>
+          <p className="text-[10px] text-slate-400">{stats.ahead + stats.behind} promise{stats.ahead + stats.behind !== 1 ? 's' : ''}</p>
         </div>
         <div className="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 p-3">
-          <p className="text-[9px] font-bold uppercase tracking-wide text-slate-400">Collected</p>
-          <p className={`text-base sm:text-lg font-extrabold mt-0.5 tabular-nums ${paceColor(overallVariance).text}`}>{formatETB(stats.collected)}</p>
-          <p className={`text-[9px] font-semibold ${paceColor(overallVariance).text}`}>
+          <p className="text-[10px] font-bold uppercase tracking-wide text-slate-400">Collected</p>
+          <p className={`text-lg sm:text-xl font-extrabold mt-0.5 tabular-nums ${paceColor(overallVariance).text}`}>{formatETB(stats.collected)}</p>
+          <p className={`text-[10px] font-semibold ${paceColor(overallVariance).text}`}>
             {stats.achievement.toFixed(0)}% vs {stats.pace.toFixed(0)}% pace
           </p>
         </div>
         <div className="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 p-3">
-          <p className="text-[9px] font-bold uppercase tracking-wide text-slate-400 flex items-center gap-1"><CheckCircle2 className="w-3 h-3" />On Track</p>
-          <p className="text-base sm:text-lg font-extrabold text-emerald-600 dark:text-emerald-400 mt-0.5 tabular-nums">{stats.ahead}</p>
-          <p className="text-[9px] text-slate-400">performing well</p>
+          <p className="text-[10px] font-bold uppercase tracking-wide text-slate-400 flex items-center gap-1"><CheckCircle2 className="w-3 h-3" />On Track</p>
+          <p className="text-lg sm:text-xl font-extrabold text-emerald-600 dark:text-emerald-400 mt-0.5 tabular-nums">{stats.ahead}</p>
+          <p className="text-[10px] text-slate-400">performing well</p>
         </div>
         <div className="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 p-3">
-          <p className="text-[9px] font-bold uppercase tracking-wide text-slate-400 flex items-center gap-1"><AlertTriangle className="w-3 h-3" />Behind</p>
-          <p className="text-base sm:text-lg font-extrabold text-rose-500 mt-0.5 tabular-nums">{stats.behind}</p>
-          <p className="text-[9px] text-slate-400">need attention</p>
+          <p className="text-[10px] font-bold uppercase tracking-wide text-slate-400 flex items-center gap-1"><AlertTriangle className="w-3 h-3" />Behind</p>
+          <p className="text-lg sm:text-xl font-extrabold text-rose-500 mt-0.5 tabular-nums">{stats.behind}</p>
+          <p className="text-[10px] text-slate-400">need attention</p>
         </div>
       </div>
 
@@ -243,7 +243,7 @@ export const PromiseInsights: React.FC<PromiseInsightsProps> = ({ fixedBranchId 
           const c = paceColor(pct - pacePct);
           return (
             <div key={row.id}>
-              <div className="flex items-center justify-between text-[11px] mb-1 gap-2">
+              <div className="flex items-center justify-between text-[12px] mb-1 gap-2">
                 <span className="font-bold text-slate-700 dark:text-slate-200 truncate">{row.kpiCode}</span>
                 <span className={`tabular-nums shrink-0 font-semibold ${c.text}`}>
                   {pct.toFixed(0)}%
@@ -257,7 +257,7 @@ export const PromiseInsights: React.FC<PromiseInsightsProps> = ({ fixedBranchId 
             </div>
           );
         })}
-        <p className="text-[9px] text-slate-400 pt-0.5">Grey marker = where you should be by today.</p>
+        <p className="text-[10px] text-slate-400 pt-0.5">Grey marker = where you should be by today.</p>
       </div>
 
       {/* ===== 2. Areas comparison ===== */}
@@ -272,7 +272,7 @@ export const PromiseInsights: React.FC<PromiseInsightsProps> = ({ fixedBranchId 
             const c = paceColor(pct - pacePct);
             return (
               <div key={a.name}>
-                <div className="flex items-center justify-between text-[11px] mb-1 gap-2">
+                <div className="flex items-center justify-between text-[12px] mb-1 gap-2">
                   <span className="font-bold text-slate-700 dark:text-slate-200">{a.name}</span>
                   <span className={`tabular-nums font-semibold shrink-0 ${c.text}`}>
                     {pct.toFixed(0)}%
@@ -297,7 +297,7 @@ export const PromiseInsights: React.FC<PromiseInsightsProps> = ({ fixedBranchId 
               <ArrowUpRight className="w-3.5 h-3.5" />Top performers
             </h4>
             {ranked.top.slice(0, 3).map(b => (
-              <div key={b.name} className="flex items-center justify-between text-[11px] py-1.5 border-b border-slate-50 dark:border-slate-800/60 last:border-0 gap-2">
+              <div key={b.name} className="flex items-center justify-between text-[12px] py-1.5 border-b border-slate-50 dark:border-slate-800/60 last:border-0 gap-2">
                 <span className="truncate font-semibold text-slate-600 dark:text-slate-300">{b.name}</span>
                 <span className={`font-bold shrink-0 ${paceColor(b.variance).text}`}>+{b.variance.toFixed(0)} pts</span>
               </div>
@@ -308,7 +308,7 @@ export const PromiseInsights: React.FC<PromiseInsightsProps> = ({ fixedBranchId 
               <ArrowDownRight className="w-3.5 h-3.5" />Needs follow-up
             </h4>
             {ranked.bottom.slice(0, 3).map(b => (
-              <div key={b.name} className="flex items-center justify-between text-[11px] py-1.5 border-b border-slate-50 dark:border-slate-800/60 last:border-0 gap-2">
+              <div key={b.name} className="flex items-center justify-between text-[12px] py-1.5 border-b border-slate-50 dark:border-slate-800/60 last:border-0 gap-2">
                 <span className="truncate font-semibold text-slate-600 dark:text-slate-300">{b.name}</span>
                 <span className={`font-bold shrink-0 ${paceColor(b.variance).text}`}>{b.variance >= 0 ? '+' : ''}{b.variance.toFixed(0)} pts</span>
               </div>
@@ -321,7 +321,7 @@ export const PromiseInsights: React.FC<PromiseInsightsProps> = ({ fixedBranchId 
       <div className="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 shadow-card p-3.5">
         <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
           <h4 className="text-xs font-bold text-slate-900 dark:text-white">Daily Pace</h4>
-          <span className="text-[9px] font-semibold px-2 py-0.5 rounded-full bg-slate-50 text-slate-500 border border-slate-200 dark:bg-slate-900 dark:text-slate-400 dark:border-slate-800">
+          <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-slate-50 text-slate-500 border border-slate-200 dark:bg-slate-900 dark:text-slate-400 dark:border-slate-800">
             Day {Math.min(dailySeries.filter(d => !d.isFuture).length, wdays.length)} of {wdays.length}
           </span>
         </div>
@@ -337,7 +337,7 @@ export const PromiseInsights: React.FC<PromiseInsightsProps> = ({ fixedBranchId 
               return (
                 <div key={item.date} className="flex-1 flex flex-col items-center h-full justify-end relative z-10 group">
                   <div className="absolute -top-1 left-1/2 -translate-x-1/2 -translate-y-full opacity-0 group-hover:opacity-100 transition-opacity pointer-events-none z-30">
-                    <div className="bg-slate-900 dark:bg-slate-700 text-white text-[9px] font-bold rounded-md px-1.5 py-1 whitespace-nowrap shadow-lg">
+                    <div className="bg-slate-900 dark:bg-slate-700 text-white text-[10px] font-bold rounded-md px-1.5 py-1 whitespace-nowrap shadow-lg">
                       {item.short} {item.dayNum} · {fmtCompact(item.cumActual)} / {fmtCompact(item.cumTarget)}
                     </div>
                     <div className="w-2 h-2 bg-slate-900 dark:bg-slate-700 rotate-45 mx-auto -mt-1" />
@@ -364,12 +364,12 @@ export const PromiseInsights: React.FC<PromiseInsightsProps> = ({ fixedBranchId 
                     }}
                   >
                     {!item.isFuture && item.actualDay > 0 && (
-                      <span className="text-[7px] font-extrabold text-white mb-0.5 leading-none drop-shadow-sm block text-center">+{fmtCompact(item.actualDay)}</span>
+                      <span className="text-[9px] font-extrabold text-white mb-0.5 leading-none drop-shadow-sm block text-center">+{fmtCompact(item.actualDay)}</span>
                     )}
                   </div>
 
                   <div className="absolute -bottom-[28px] text-center w-full">
-                    <span className={`block text-[9px] font-bold ${item.isToday ? 'text-blue-600 dark:text-blue-400' : 'text-slate-500 dark:text-slate-400'}`}>
+                    <span className={`block text-[10px] font-bold ${item.isToday ? 'text-blue-600 dark:text-blue-400' : 'text-slate-500 dark:text-slate-400'}`}>
                       {item.short} {item.dayNum}
                     </span>
                   </div>
@@ -378,7 +378,7 @@ export const PromiseInsights: React.FC<PromiseInsightsProps> = ({ fixedBranchId 
             })}
           </div>
 
-          <div className="flex flex-wrap items-center justify-between gap-2 text-[9px] text-slate-400 pt-7 px-1">
+          <div className="flex flex-wrap items-center justify-between gap-2 text-[10px] text-slate-400 pt-7 px-1">
             <div className="flex items-center gap-3">
               <span className="flex items-center gap-1"><span className="w-2.5 h-2.5 rounded-sm bg-emerald-500 inline-block" />Good</span>
               <span className="flex items-center gap-1"><span className="w-2.5 h-2.5 rounded-sm bg-amber-500 inline-block" />Slightly low</span>

@@ -141,9 +141,9 @@ export const PromiseTrackerView: React.FC = () => {
           { label: 'Behind Promise', value: String(totals.behind), sub: 'need supervisory follow-up', cls: 'text-rose-600 dark:text-rose-400' },
         ].map(c => (
           <div key={c.label} className="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 p-3.5">
-            <p className="text-[10px] font-bold tracking-wide uppercase text-slate-400">{c.label}</p>
+            <p className="text-[11px] font-bold tracking-wide uppercase text-slate-400">{c.label}</p>
             <p className={`text-lg font-extrabold mt-1 ${c.cls}`}>{c.value}</p>
-            <p className="text-[10px] text-slate-400 mt-0.5">{c.sub}</p>
+            <p className="text-[11px] text-slate-400 mt-0.5">{c.sub}</p>
           </div>
         ))}
       </div>
@@ -192,9 +192,9 @@ export const PromiseTrackerView: React.FC = () => {
 
       {/* Table — fits the screen, no side-scrolling */}
       <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 overflow-hidden shadow-card">
-        <table className="w-full text-[10px] sm:text-[11px]">
+        <table className="w-full text-[11px] sm:text-[12px]">
           <thead>
-            <tr className="bg-slate-50 dark:bg-slate-950 text-left text-[9px] uppercase tracking-wide text-slate-400">
+            <tr className="bg-slate-50 dark:bg-slate-950 text-left text-[10px] uppercase tracking-wide text-slate-400">
               <th className="p-2 font-bold">Branch</th>
               <th className="p-2 font-bold text-right">Promised</th>
               <th className="p-2 font-bold text-right hidden sm:table-cell">Expected</th>
@@ -214,20 +214,20 @@ export const PromiseTrackerView: React.FC = () => {
                 <tr key={r.branch.id} className="border-t border-slate-100 dark:border-slate-800 hover:bg-slate-50/60 dark:hover:bg-slate-800/30">
                   <td className="p-2 min-w-0">
                     <span className="block font-bold text-slate-800 dark:text-slate-100 truncate max-w-[105px] sm:max-w-none">{r.branch.name}</span>
-                    <span className="block text-[8px] text-slate-400 font-mono">{r.branch.code || 'no code'}<span className="md:hidden"> · {r.cluster?.name?.replace(' Cluster', '')}</span></span>
+                    <span className="block text-[10px] text-slate-400 font-mono">{r.branch.code || 'no code'}<span className="md:hidden"> · {r.cluster?.name?.replace(' Cluster', '')}</span></span>
                   </td>
                   <td className="p-2 text-right font-bold text-slate-700 dark:text-slate-200 tabular-nums whitespace-nowrap">{formatETB(r.promised, true)}</td>
                   <td className="p-2 text-right text-slate-400 tabular-nums whitespace-nowrap hidden sm:table-cell">{formatETB(r.expected, true)}</td>
                   <td className="p-2 text-right font-semibold text-blue-600 dark:text-blue-400 tabular-nums whitespace-nowrap">{formatETB(r.actual, true)}</td>
                   <td className="p-2 text-right">
                     <span className={`font-bold tabular-nums ${pctColor}`}>{r.achievementPct.toFixed(0)}%</span>
-                    <div className={`text-[8px] font-semibold ${r.variance >= 0 ? 'text-emerald-500' : 'text-rose-400'}`}>
+                    <div className={`text-[10px] font-semibold ${r.variance >= 0 ? 'text-emerald-500' : 'text-rose-400'}`}>
                       {r.variance >= 0 ? '+' : ''}{r.variance.toFixed(0)}
                     </div>
                   </td>
                   <td className="p-2 text-slate-500 hidden md:table-cell">{r.area?.name?.replace(' Area', '')}</td>
                   <td className="p-2 text-right">
-                    <span className={`inline-flex items-center px-1.5 py-0.5 rounded-full border text-[8px] font-bold whitespace-nowrap ${PERF_CHIP[r.status]}`}>
+                    <span className={`inline-flex items-center px-1.5 py-0.5 rounded-full border text-[10px] font-bold whitespace-nowrap ${PERF_CHIP[r.status]}`}>
                       {PERF_LABEL[r.status]}
                     </span>
                   </td>
@@ -238,7 +238,7 @@ export const PromiseTrackerView: React.FC = () => {
         </table>
       </div>
 
-      <p className="flex items-start gap-2 text-[11px] text-slate-400 px-1">
+      <p className="flex items-start gap-2 text-[12px] text-slate-400 px-1">
         <Info className="w-3.5 h-3.5 shrink-0 mt-0.5" />
         Expected-by-now uses each promise's equal daily split across working days (Sundays excluded). "Achieved" compares CBS-collected money against the full promise.
       </p>
