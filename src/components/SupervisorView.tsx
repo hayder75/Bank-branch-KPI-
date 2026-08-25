@@ -7,6 +7,7 @@ import {
   Phone
 } from 'lucide-react';
 import { PromiseInsights } from './PromiseInsights';
+import { WindowPickerCalendar } from './WindowPickerCalendar';
 import { useApp } from '../context/AppContext';
 import { formatValue, getStatusBadgeInfo } from '../utils/calculations';
 import { DailyPaceChart } from './DailyPaceChart';
@@ -20,6 +21,10 @@ export const SupervisorView: React.FC = () => {
     branches,
     kpis,
     promiseKpiRecords,
+    promiseAnchorDate,
+    setPromiseAnchorDate,
+    promiseWindowType,
+    setPromiseWindowType,
     selectedDrillDownBranchId,
     setSelectedDrillDownBranchId,
     addSupervisorNote,
@@ -158,6 +163,14 @@ export const SupervisorView: React.FC = () => {
 
   return (
     <div className="space-y-5 w-full pb-16 lg:pb-8">
+
+      {/* Reporting window selector */}
+      <WindowPickerCalendar
+        anchorDate={promiseAnchorDate}
+        windowType={promiseWindowType}
+        onPick={setPromiseAnchorDate}
+        onToggleWindow={setPromiseWindowType}
+      />
 
       {/* Live promise analytics scoped to this supervisor's area / cluster */}
       <PromiseInsights />

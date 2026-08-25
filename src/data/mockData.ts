@@ -449,11 +449,11 @@ export const INITIAL_AUDIT_LOGS: AuditLog[] = [];
 
 // ============================================================
 // PROMISE PLAN + CBS ACTUALS STARTER DATA
-// Only the demo branch keeps data: its two weekly promise plans
-// (Conventional Deposit + IFB Deposit) plus 3 days of CBS actuals
-// where some days were filled and some were missed.
-// Every other branch starts at zero — branches stay registered
-// for future onboarding.
+// Six branches across all three areas hold weekly promises (Conventional
+// + IFB Deposit) and three days of CBS actuals each, with different
+// performance personalities so the hierarchy views are meaningful:
+//   RD sees region aggregates · Area/Cluster see their scope · BM sees own.
+// Every other branch stays registered at zero for future onboarding.
 // ============================================================
 
 export function generateInitialPromiseData(): {
@@ -466,71 +466,103 @@ export function generateInitialPromiseData(): {
   const cbsUploads: CbsUploadBatch[] = [];
 
   const today = todayISO();
-  // The branch we are working with (assigned to the first Branch Manager persona)
-  const demoBranch = INITIAL_BRANCHES.find(b => b.id === INITIAL_USERS.find(u => u.role === 'BRANCH_MANAGER')?.assignedBranchId) || INITIAL_BRANCHES[51];
 
   // Current week window (Mon -> Sat, Sundays excluded)
   const range = resolvePeriodRange(today, 'WEEKLY');
   const wdays = workingDaysBetween(range.startDate, range.endDate);
-  if (wdays.length === 0) return { promisePlans, cbsActuals, cbsUploads };
+  if (wdays.length === 0 || wdays.length < 3) return { promisePlans, cbsActuals, cbsUploads };
 
   let planId = 1;
   let actualId = 1;
   let batchId = 1;
 
-  // Two weekly promises for the demo branch, matching what was submitted in the app:
-  //   CONV_DEP: 20,000,000  -> 3,333,000 x 6 working days
-  //   IFB_DEP :  1,000,000  ->   167,000 x 6 working days
-  const plansSpec = [
-    { kpiId: 1, total: 20_000_000 },
-    { kpiId: 2, total: 1_000_000 },
+  // Weekly plan sizes per tier (matching what the app itself would compute)
+  const weeklyByTier: Record<Branch['tier'], { conv: number; ifb: number }> = {
+    'Grade 1': { conv: 20_000_000, ifb: 1_000_000 },
+    'Grade 2': { conv: 12_000_000, ifb: 700_000 },
+    'Grade 3': { conv: 7_000_000, ifb: 400_000 },
+    'Grade 4': { conv: 5_000_000, ifb: 300_000 },
+    'Special': { conv: 24_000_000, ifb: 1_400_000 },
+  };
+
+  // Seed personalities: [name match, area spread, daily-fill multipliers for CONV and IFB on Mon/Tue/Wed]
+  // null = that KPI was NOT reported to CBS that day ("they didn't fill the money")
+  type SeedSpec = {
+    nameIncludes: string;
+    convFills: [number | null, number | null, number | null];
+    ifbFills: [number | null, number | null, number | null];
+    convTotal?: number;
+    ifbTotal?: number;
+  };
+
+  const seedSpecs: SeedSpec[] = [
+    // Area 1 — Habtamu
+    { nameIncludes: 'Hawassa', convFills: [1.05, 0.63, null], ifbFills: [1.02, null, 0.9] },                   // the working branch (exact 20M / 1M)
+    { nameIncludes: 'Dilla', convFills: [1.18, 1.22, 1.15], ifbFills: [1.1, 1.25, 1.2] },                      // exceeding everywhere
+    { nameIncludes: 'Shashemene', convFills: [0.98, 1.02, 0.95], ifbFills: [0.95, 1.0, 0.98] },                // riding the pace line
+    // Area 2 — Shamil
+    { nameIncludes: 'Abaro', convFills: [0.45, null, null], ifbFills: [null, null, 0.3] },                     // barely reporting
+    { nameIncludes: 'Abosto', convFills: [0.9, 0.75, null], ifbFills: [0.8, null, 0.7] },                      // slipping behind
+    // Area 3 — Yonas
+    { nameIncludes: 'Agarfa', convFills: [1.25, 1.18, 1.3], ifbFills: [1.2, 1.28, 1.15] },                     // star of Yonas area
   ];
 
-  plansSpec.forEach(({ kpiId, total }) => {
-    const dailyTarget = roundMoney(total / wdays.length);
-    promisePlans.push({
-      id: planId++,
-      branchId: demoBranch.id,
-      kpiId,
-      periodType: 'WEEKLY',
-      startDate: range.startDate,
-      endDate: range.endDate,
-      totalPromised: total,
-      workingDayCount: wdays.length,
-      dailyTarget,
-      status: 'Open',
-      submittedByUserId: demoBranch.managerUserId,
-      submittedByName: demoBranch.managerName,
-      createdAt: `${range.startDate}T08:30:00.000Z`,
+  seedSpecs.forEach(spec => {
+    const branch = INITIAL_BRANCHES.find(b => b.name.toLowerCase().includes(spec.nameIncludes.toLowerCase()));
+    if (!branch) return;
+
+    const base = weeklyByTier[branch.tier] || weeklyByTier['Grade 3'];
+    const convTotal = spec.convTotal ?? base.conv;
+    const ifbTotal = spec.ifbTotal ?? base.ifb;
+
+    // Two weekly promises (CONV_DEP = kpi 1, IFB_DEP = kpi 2), live immediately
+    ([{ kpiId: 1, total: convTotal }, { kpiId: 2, total: ifbTotal }] as const).forEach(({ kpiId, total }) => {
+      const dailyTarget = roundMoney(total / wdays.length);
+      promisePlans.push({
+        id: planId++,
+        branchId: branch.id,
+        kpiId,
+        periodType: 'WEEKLY',
+        startDate: range.startDate,
+        endDate: range.endDate,
+        totalPromised: total,
+        workingDayCount: wdays.length,
+        dailyTarget,
+        status: 'Open',
+        submittedByUserId: branch.managerUserId,
+        submittedByName: branch.managerName,
+        createdAt: `${range.startDate}T08:30:00.000Z`,
+      });
+    });
+
+    // Three days of CBS actuals following the personality pattern
+    const fillsByKpi: Record<number, (number | null)[]> = { 1: spec.convFills, 2: spec.ifbFills };
+    [0, 1, 2].forEach(dayIdx => {
+      const day = wdays[dayIdx];
+      if (!day || day > today) return;
+      ([1, 2] as const).forEach(kpiId => {
+        const mult = fillsByKpi[kpiId][dayIdx];
+        if (mult === null || mult <= 0) return;
+        const plan = promisePlans.find(p => p.branchId === branch.id && p.kpiId === kpiId);
+        if (!plan) return;
+        cbsActuals.push({
+          id: actualId++,
+          date: day,
+          branchId: branch.id,
+          kpiId,
+          amount: roundMoney(plan.dailyTarget * mult),
+          uploadId: batchId,
+        });
+      });
     });
   });
 
-  // CBS daily figures for the elapsed working days ONLY for the demo branch.
-  // Pattern: some days filled, some days partially filled, some days missed.
-  // key: [dayOffsetFromWeekStart][kpiId] -> multiplier of the daily target (null = no CBS figure that day)
-  const fillPattern: Record<string, Record<number, number | null>> = {
-    [wdays[0]]: { 1: 1.05, 2: 1.02 },   // Mon: both filled (~on target)
-    [wdays[1]]: { 1: 0.63, 2: null },   // Tue: conventional under target, IFB missed
-    [wdays[2]]: { 1: null, 2: 0.9 },    // Wed (today): conventional not yet in CBS, IFB filled
-  };
-
-  wdays.filter(d => d <= today).forEach((day) => {
-    const dayPattern = fillPattern[day];
-    if (!dayPattern) return;
-    (Object.entries(dayPattern) as [string, number | null][]).forEach(([kidStr, mult]) => {
-      const kpiId = Number(kidStr);
-      const plan = promisePlans.find(p => p.kpiId === kpiId)!;
-      if (mult === null || mult <= 0) return; // day not reported for this KPI
-      cbsActuals.push({
-        id: actualId++,
-        date: day,
-        branchId: demoBranch.id,
-        kpiId,
-        amount: roundMoney(plan.dailyTarget * mult),
-        uploadId: batchId,
-      });
-    });
-    // One admin upload batch per business day
+  // One admin upload batch per business day covering the seeded branches
+  [0, 1, 2].forEach(dayIdx => {
+    const day = wdays[dayIdx];
+    if (!day || day > today) return;
+    const dayFigures = cbsActuals.filter(a => a.date === day).length;
+    if (dayFigures === 0) return;
     cbsUploads.push({
       id: batchId++,
       fileName: `CBS_Deposit_Export_${day}.xlsx`,
@@ -538,8 +570,8 @@ export function generateInitialPromiseData(): {
       uploadedByUserId: 1,
       uploadedByName: 'Solomon Bekele',
       uploadedAt: `${day}T18:10:00.000Z`,
-      rowsTotal: 1,
-      rowsAccepted: cbsActuals.filter(a => a.date === day).length,
+      rowsTotal: ORG_BRANCHES.length,
+      rowsAccepted: dayFigures,
       rowsRejected: 0,
     });
   });

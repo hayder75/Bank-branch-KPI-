@@ -11,6 +11,7 @@ import {
   Phone
 } from 'lucide-react';
 import { PromiseInsights } from './PromiseInsights';
+import { WindowPickerCalendar } from './WindowPickerCalendar';
 import { useApp } from '../context/AppContext';
 import { formatValue, getStatusBadgeInfo } from '../utils/calculations';
 import { DailyPaceChart } from './DailyPaceChart';
@@ -22,6 +23,10 @@ export const RegionalDirectorView: React.FC = () => {
     branches,
     kpis,
     promiseKpiRecords,
+    promiseAnchorDate,
+    setPromiseAnchorDate,
+    promiseWindowType,
+    setPromiseWindowType,
     selectedDrillDownBranchId,
     setSelectedDrillDownBranchId,
     selectedDrillDownAreaId,
@@ -184,6 +189,14 @@ export const RegionalDirectorView: React.FC = () => {
   return (
     <div className="space-y-5 w-full pb-16 lg:pb-8">
 
+      {/* Reporting window selector — drives every chart on this page */}
+      <WindowPickerCalendar
+        anchorDate={promiseAnchorDate}
+        windowType={promiseWindowType}
+        onPick={setPromiseAnchorDate}
+        onToggleWindow={setPromiseWindowType}
+      />
+
       {/* Live promise analytics for the region (weekly / monthly) */}
       <PromiseInsights />
 
@@ -194,7 +207,7 @@ export const RegionalDirectorView: React.FC = () => {
             Welcome, {firstName}
           </h2>
           <p className="text-xs sm:text-sm text-slate-500 dark:text-slate-400 mt-1">
-            Southern Region at a glance — commitments, daily actuals and branch pacing, all in one place.
+            Southern Region at a glance — every branch's promises vs real CBS collections, aggregated across all areas.
           </p>
         </div>
 
