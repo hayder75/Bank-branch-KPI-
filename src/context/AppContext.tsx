@@ -16,7 +16,13 @@ import {
   CalculatedBranchKpi,
   DayOfWeek,
   NoteType,
-  ViewDensityMode
+  ViewDensityMode,
+  PromisePlan,
+  PromisePeriodType,
+  CbsDailyActual,
+  CbsUploadBatch,
+  CbsParseResult,
+  PromisePlanPerformance,
 } from '../types';
 import {
   INITIAL_AREAS,
@@ -27,9 +33,11 @@ import {
   INITIAL_USERS,
   INITIAL_THRESHOLDS,
   INITIAL_AUDIT_LOGS,
-  generateInitialCommitmentsAndProgress
+  generateInitialCommitmentsAndProgress,
+  generateInitialPromiseData
 } from '../data/mockData';
 import { computeBranchKpiRecord } from '../utils/calculations';
+import { computePlanPerformance, resolvePeriodRange, workingDaysBetween, roundMoney, todayISO } from '../utils/promiseEngine';
 
 interface AppContextType {
   currentUser: User;
@@ -89,6 +97,16 @@ interface AppContextType {
   calculatedBranchKpis: CalculatedBranchKpi[];
   filteredBranches: Branch[];
 
+  // Promise Plan System
+  promisePlans: PromisePlan[];
+  addPromisePlan: (input: { branchId: number; kpiId: number; anchorDate: string; periodType: PromisePeriodType; totalPromised: number }) => PromisePlan;
+  deletePromisePlan: (planId: number) => void;
+  cbsActuals: CbsDailyActual[];
+  cbsUploads: CbsUploadBatch[];
+  uploadCbsBatch: (input: { fileName: string; parsed: CbsParseResult }) => CbsUploadBatch;
+  deleteCbsBatch: (batchId: number) => void;
+  promisePerformance: PromisePlanPerformance[];
+
   // UI state
   activeTab: string;
   setActiveTab: (tab: string) => void;
@@ -147,7 +165,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       } catch {}
 
       // Navigate to corresponding primary role view
-      if (targetUser.role === 'BRANCH_MANAGER' || targetUser.role === 'BRANCH_STAFF') {
+      if (targetUser.role === 'BRANCH_MANAGER') {
         setSelectedDrillDownBranchId(targetUser.assignedBranchId || 1);
         setActiveTab('branch-portal');
       } else if (targetUser.role === 'REGIONAL_DIRECTOR') {
@@ -207,6 +225,12 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const [dailyProgress, setDailyProgress] = useState<DailyProgress[]>(initialGenerated.dailyProgress);
   const [notes, setNotes] = useState<ProgressNote[]>(initialGenerated.notes);
   const [histories, setHistories] = useState<CommitmentHistory[]>(initialGenerated.histories);
+
+  // Promise Plan System state
+  const initialPromiseData = useMemo(() => generateInitialPromiseData(), []);
+  const [promisePlans, setPromisePlans] = useState<PromisePlan[]>(initialPromiseData.promisePlans);
+  const [cbsActuals, setCbsActuals] = useState<CbsDailyActual[]>(initialPromiseData.cbsActuals);
+  const [cbsUploads, setCbsUploads] = useState<CbsUploadBatch[]>(initialPromiseData.cbsUploads);
 
   // UI state
   const [activeTab, setActiveTab] = useState<string>('dashboard');
@@ -327,7 +351,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     }
     if (foundUser) {
       setCurrentUser(foundUser);
-      if (foundUser.role === 'BRANCH_MANAGER' || foundUser.role === 'BRANCH_STAFF') {
+      if (foundUser.role === 'BRANCH_MANAGER') {
         setSelectedDrillDownBranchId(foundUser.assignedBranchId || 1);
         setActiveTab('branch-portal');
       } else if (foundUser.role === 'REGIONAL_DIRECTOR') {
@@ -609,6 +633,173 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     showToast('Performance thresholds updated successfully.', 'success');
   };
 
+  // ============ PROMISE PLAN SYSTEM ============
+
+  // Branch Manager (or Admin) submits a promise: total amount is auto-split across
+  // working days of the chosen week/month, excluding Sundays. Goes live immediately.
+  const addPromisePlan: AppContextType['addPromisePlan'] = ({
+    branchId,
+    kpiId,
+    anchorDate,
+    periodType,
+    totalPromised,
+  }) => {
+    const kpi = kpis.find(k => k.id === kpiId);
+    if (!kpi) throw new Error('Unknown KPI');
+    if (!Number.isFinite(totalPromised) || totalPromised <= 0) {
+      throw new Error('Promised amount must be greater than zero');
+    }
+
+    const range = resolvePeriodRange(anchorDate, periodType);
+    const wdays = workingDaysBetween(range.startDate, range.endDate);
+    if (wdays.length === 0) throw new Error('The selected window has no working days');
+
+    // Upsert: replace an existing OPEN plan for same branch+kpi+window instead of duplicating
+    let plans = [...promisePlans];
+    const existingIdx = plans.findIndex(
+      p => p.branchId === branchId && p.kpiId === kpiId && p.periodType === periodType &&
+           p.startDate === range.startDate && p.endDate === range.endDate && todayISO() <= p.endDate
+    );
+
+    const dailyTarget = kpi.isCurrency ? roundMoney(totalPromised / wdays.length) : Math.max(1, Math.round(totalPromised / wdays.length));
+
+    let saved: PromisePlan;
+    if (existingIdx >= 0) {
+      saved = {
+        ...plans[existingIdx],
+        totalPromised,
+        workingDayCount: wdays.length,
+        dailyTarget,
+        status: 'Open',
+        submittedByUserId: currentUser.id,
+        submittedByName: currentUser.fullName,
+        createdAt: new Date().toISOString(),
+      };
+      plans[existingIdx] = saved;
+      logAuditEvent(
+        'PROMISE_PLAN_UPDATED',
+        'promise_plans',
+        saved.id,
+        `Updated ${periodType.toLowerCase()} promise for ${kpi.name}: ${totalPromised.toLocaleString()} over ${wdays.length} working days`
+      );
+    } else {
+      saved = {
+        id: Date.now() + Math.floor(Math.random() * 1000),
+        branchId,
+        kpiId,
+        periodType,
+        startDate: range.startDate,
+        endDate: range.endDate,
+        totalPromised,
+        workingDayCount: wdays.length,
+        dailyTarget,
+        status: 'Open',
+        submittedByUserId: currentUser.id,
+        submittedByName: currentUser.fullName,
+        createdAt: new Date().toISOString(),
+      };
+      plans.push(saved);
+      logAuditEvent(
+        'PROMISE_PLAN_CREATED',
+        'promise_plans',
+        saved.id,
+        `New ${periodType.toLowerCase()} promise for ${kpi.name}: ${totalPromised.toLocaleString()} split into ${wdays.length} daily targets of ${dailyTarget.toLocaleString()} (Sundays excluded)`
+      );
+    }
+
+    setPromisePlans(plans);
+    showToast(`Promise is live: ${dailyTarget.toLocaleString()} × ${wdays.length} working days.`, 'success');
+    return saved;
+  };
+
+  const deletePromisePlan = (planId: number) => {
+    const plan = promisePlans.find(p => p.id === planId);
+    if (!plan) return;
+    if (todayISO() > plan.endDate) {
+      showToast('Closed promises cannot be deleted.', 'warning');
+      return;
+    }
+    setPromisePlans(prev => prev.filter(p => p.id !== planId));
+    logAuditEvent(
+      'PROMISE_PLAN_DELETED',
+      'promise_plans',
+      planId,
+      `Deleted open ${plan.periodType.toLowerCase()} promise (${plan.totalPromised.toLocaleString()}) for branch #${plan.branchId}`
+    );
+    showToast('Open promise removed.', 'info');
+  };
+
+  // Admin uploads a CBS daily file: every row is validated against the branch master
+  // list (code first, then name). Accepted rows upsert into the actuals ledger.
+  const uploadCbsBatch: AppContextType['uploadCbsBatch'] = ({ fileName, parsed }) => {
+    const batch: CbsUploadBatch = {
+      id: Date.now(),
+      fileName,
+      businessDate: parsed.accepted[0]?.date || todayISO(),
+      uploadedByUserId: currentUser.id,
+      uploadedByName: currentUser.fullName,
+      uploadedAt: new Date().toISOString(),
+      rowsTotal: parsed.rowsTotal,
+      rowsAccepted: parsed.accepted.length,
+      rowsRejected: parsed.rejected.length,
+    };
+
+    if (parsed.accepted.length > 0) {
+      setCbsActuals(prev => {
+        const map = new Map<string, CbsDailyActual>();
+        prev.forEach(a => map.set(`${a.date}|${a.branchId}|${a.kpiId}`, a));
+        parsed.accepted.forEach(r => {
+          map.set(`${r.date}|${r.branchId}|${r.kpiId}`, {
+            id: Date.now() + Math.floor(Math.random() * 100000),
+            date: r.date,
+            branchId: r.branchId,
+            kpiId: r.kpiId,
+            amount: r.amount,
+            uploadId: batch.id,
+          });
+        });
+        return Array.from(map.values());
+      });
+    }
+
+    setCbsUploads(prev => [batch, ...prev]);
+    logAuditEvent(
+      'CBS_FILE_UPLOADED',
+      'cbs_uploads',
+      batch.id,
+      `Uploaded "${fileName}": ${batch.rowsAccepted} rows accepted, ${batch.rowsRejected} rejected`,
+      undefined,
+      JSON.stringify({ accepted: batch.rowsAccepted, rejected: batch.rowsRejected })
+    );
+    return batch;
+  };
+
+  const deleteCbsBatch = (batchId: number) => {
+    const batch = cbsUploads.find(b => b.id === batchId);
+    if (!batch) return;
+    setCbsUploads(prev => prev.filter(b => b.id !== batchId));
+    setCbsActuals(prev => prev.filter(a => a.uploadId !== batchId));
+    logAuditEvent(
+      'CBS_UPLOAD_DELETED',
+      'cbs_uploads',
+      batchId,
+      `Removed upload "${batch.fileName}" and its ${batch.rowsAccepted} actual entries`
+    );
+    showToast('Upload batch removed along with its daily figures.', 'info');
+  };
+
+  // Live comparison of every promise vs CBS actuals (scoped to role happens in views)
+  const promisePerformance = useMemo<PromisePlanPerformance[]>(() => {
+    return promisePlans
+      .map(plan => {
+        const kpi = kpis.find(k => k.id === plan.kpiId);
+        const branch = branches.find(b => b.id === plan.branchId);
+        if (!kpi || !branch) return null;
+        return computePlanPerformance(plan, kpi, branch, cbsActuals, thresholds);
+      })
+      .filter((x): x is PromisePlanPerformance => x !== null);
+  }, [promisePlans, kpis, branches, cbsActuals, thresholds]);
+
   const resetDemoData = () => {
     const fresh = generateInitialCommitmentsAndProgress();
     setCommitments(fresh.commitments);
@@ -619,6 +810,10 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     setThresholds(INITIAL_THRESHOLDS);
     setBranches(INITIAL_BRANCHES);
     setKpis(INITIAL_KPIS);
+    const freshPromise = generateInitialPromiseData();
+    setPromisePlans(freshPromise.promisePlans);
+    setCbsActuals(freshPromise.cbsActuals);
+    setCbsUploads(freshPromise.cbsUploads);
     showToast('Demo dataset refreshed to initial standard baseline.', 'info');
   };
 
@@ -630,7 +825,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     if (currentUser.role === 'AREA_MANAGER') {
       return branches.filter(b => b.areaId === currentUser.assignedAreaId);
     }
-    if (currentUser.role === 'CLUSTER_OFFICER') {
+    if (currentUser.role === 'CLUSTER_OFFICER' || currentUser.role === 'AREA_CLUSTER') {
       return branches.filter(b => b.clusterId === currentUser.assignedClusterId);
     }
     if (currentUser.role === 'BRANCH_MANAGER') {
@@ -704,6 +899,14 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         logAuditEvent,
         calculatedBranchKpis,
         filteredBranches,
+        promisePlans,
+        addPromisePlan,
+        deletePromisePlan,
+        cbsActuals,
+        cbsUploads,
+        uploadCbsBatch,
+        deleteCbsBatch,
+        promisePerformance,
         activeTab,
         setActiveTab,
         isMobileSimulator,

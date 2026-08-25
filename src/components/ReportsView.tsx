@@ -22,7 +22,7 @@ export const ReportsView: React.FC = () => {
   }, [kpis, selectedKpiId]);
 
   // Determine user's authorized scope
-  const isBranchPersonnel = currentUser.role === 'BRANCH_MANAGER' || currentUser.role === 'BRANCH_STAFF';
+  const isBranchPersonnel = currentUser.role === 'BRANCH_MANAGER';
   const isClusterOfficer = currentUser.role === 'AREA_CLUSTER' || currentUser.role === 'CLUSTER_OFFICER';
   const isAreaManager = currentUser.role === 'AREA_MANAGER';
 

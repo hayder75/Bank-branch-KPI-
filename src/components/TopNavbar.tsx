@@ -31,7 +31,7 @@ export const TopNavbar: React.FC<TopNavbarProps> = ({ onOpenMobileSidebar }) => 
       case 'dashboard':
         return 'Dashboard';
       case 'branch-portal':
-        return currentUser.role === 'BRANCH_STAFF' ? 'Daily Entry' : 'Branch Operations';
+        return 'Branch Operations';
       case 'supervisor-portal':
         return currentUser.role === 'AREA_CLUSTER' || currentUser.role === 'CLUSTER_OFFICER' ? 'Cluster Oversight' : 'Supervision';
       case 'reports':

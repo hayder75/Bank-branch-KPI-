@@ -32,23 +32,25 @@ export const RoleInfoModal: React.FC<RoleInfoModalProps> = ({ isOpen, onClose })
     { role: 'AREA_MANAGER', label: '3. Area Manager', count: allUsers.filter(u => u.role === 'AREA_MANAGER').length },
     { role: 'AREA_CLUSTER', label: '4. Area Cluster Officer', count: allUsers.filter(u => u.role === 'AREA_CLUSTER' || u.role === 'CLUSTER_OFFICER').length },
     { role: 'BRANCH_MANAGER', label: '5. Branch Manager', count: allUsers.filter(u => u.role === 'BRANCH_MANAGER').length },
-    { role: 'BRANCH_STAFF', label: '6. Branch Staff / Officer', count: allUsers.filter(u => u.role === 'BRANCH_STAFF').length },
   ];
 
   const permissionsMatrix = [
-    { name: 'System Hierarchy & Branch Management', admin: true, rd: false, am: false, ac: false, bm: false, bs: false },
-    { name: 'KPI Master Catalog & Calculation Engine', admin: true, rd: false, am: false, ac: false, bm: false, bs: false },
-    { name: 'Weekly Reporting Period Lock / Unlock', admin: true, rd: false, am: false, ac: false, bm: false, bs: false },
-    { name: 'Performance Threshold Rules Config', admin: true, rd: false, am: false, ac: false, bm: false, bs: false },
-    { name: 'Regional 100-Branch Executive Cockpit', admin: true, rd: true, am: false, ac: false, bm: false, bs: false },
-    { name: 'Area & Cluster Supervisory Oversight', admin: true, rd: true, am: true, ac: true, bm: false, bs: false },
-    { name: 'Post Supervisory Instructions & Notes', admin: true, rd: true, am: true, ac: true, bm: false, bs: false },
-    { name: 'Submit Weekly Branch Commitments', admin: true, rd: false, am: false, ac: false, bm: true, bs: false },
-    { name: 'Request Audited Commitment Revisions', admin: true, rd: false, am: false, ac: false, bm: true, bs: false },
-    { name: 'Log Daily Branch Progress (Mon-Sat)', admin: true, rd: false, am: false, ac: false, bm: true, bs: true },
-    { name: 'Add Operational Daily Notes / Reasons', admin: true, rd: true, am: false, ac: false, bm: true, bs: true },
-    { name: 'Access Cryptographic Audit Trail', admin: true, rd: true, am: true, ac: false, bm: false, bs: false },
-    { name: 'Export Analytical Reports (Excel/PDF/CSV)', admin: true, rd: true, am: true, ac: true, bm: true, bs: true },
+    { name: 'System Hierarchy & Branch Management', admin: true, rd: false, am: false, ac: false, bm: false },
+    { name: 'KPI Master Catalog & Calculation Engine', admin: true, rd: false, am: false, ac: false, bm: false },
+    { name: 'Weekly Reporting Period Lock / Unlock', admin: true, rd: false, am: false, ac: false, bm: false },
+    { name: 'Performance Threshold Rules Config', admin: true, rd: false, am: false, ac: false, bm: false },
+    { name: 'Regional 100-Branch Executive Cockpit', admin: true, rd: true, am: false, ac: false, bm: false },
+    { name: 'Area & Cluster Supervisory Oversight', admin: true, rd: true, am: true, ac: true, bm: false },
+    { name: 'Post Supervisory Instructions & Notes', admin: true, rd: true, am: true, ac: true, bm: false },
+    { name: 'Submit Weekly Branch Commitments', admin: true, rd: false, am: false, ac: false, bm: true },
+    { name: 'Request Audited Commitment Revisions', admin: true, rd: false, am: false, ac: false, bm: true },
+    { name: 'Log Daily Branch Progress (Mon-Sat)', admin: true, rd: false, am: false, ac: false, bm: true },
+    { name: 'Add Operational Daily Notes / Reasons', admin: true, rd: true, am: false, ac: false, bm: true },
+    { name: 'Access Cryptographic Audit Trail', admin: true, rd: true, am: true, ac: false, bm: false },
+    { name: 'Export Analytical Reports (Excel/PDF/CSV)', admin: true, rd: true, am: true, ac: true, bm: true },
+    { name: 'Make Promise Plans (Weekly / Monthly)', admin: true, rd: false, am: false, ac: false, bm: true },
+    { name: 'Upload CBS Daily Branch Figures', admin: true, rd: false, am: false, ac: false, bm: false },
+    { name: 'View Promise Tracker (Promise vs CBS)', admin: true, rd: true, am: true, ac: true, bm: false },
   ];
 
   return (
@@ -67,7 +69,7 @@ export const RoleInfoModal: React.FC<RoleInfoModalProps> = ({ isOpen, onClose })
               <h2 className="text-sm sm:text-lg font-bold text-slate-900 dark:text-slate-100 flex flex-wrap items-center gap-2">
                 <span className="truncate">Role-Based Access Control (RBAC) Matrix</span>
                 <span className="text-[10px] sm:text-xs font-semibold px-2 py-0.5 rounded-full bg-blue-100 dark:bg-blue-950 text-blue-700 dark:text-blue-300 border border-blue-200 dark:border-blue-800 whitespace-nowrap">
-                  6 Configured Roles
+                  5 Configured Roles
                 </span>
               </h2>
               <p className="text-xs text-slate-500 dark:text-slate-400 truncate">
@@ -200,7 +202,7 @@ export const RoleInfoModal: React.FC<RoleInfoModalProps> = ({ isOpen, onClose })
                     <th className="p-2.5 text-center font-semibold">Area Mgr.</th>
                     <th className="p-2.5 text-center font-semibold">Area Cluster</th>
                     <th className="p-2.5 text-center font-semibold">Branch Mgr.</th>
-                    <th className="p-2.5 text-center font-semibold">Branch Staff</th>
+                    
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100 dark:divide-slate-800/60 bg-white dark:bg-slate-900">
@@ -221,9 +223,6 @@ export const RoleInfoModal: React.FC<RoleInfoModalProps> = ({ isOpen, onClose })
                       </td>
                       <td className="p-2.5 text-center">
                         {item.bm ? <Check className="w-4 h-4 text-emerald-600 inline" /> : <X className="w-4 h-4 text-slate-300 dark:text-slate-600 inline" />}
-                      </td>
-                      <td className="p-2.5 text-center">
-                        {item.bs ? <Check className="w-4 h-4 text-emerald-600 inline" /> : <X className="w-4 h-4 text-slate-300 dark:text-slate-600 inline" />}
                       </td>
                     </tr>
                   ))}

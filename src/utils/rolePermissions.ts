@@ -7,8 +7,8 @@ export interface RolePermissionConfig {
   description: string;
   badgeClass: string;
   accentColor: string;
-  allowedTabs: ('dashboard' | 'branch-portal' | 'supervisor-portal' | 'reports' | 'admin-panel' | 'audit-trail')[];
-  defaultTab: 'dashboard' | 'branch-portal' | 'supervisor-portal' | 'reports' | 'admin-panel' | 'audit-trail';
+  allowedTabs: ('dashboard' | 'branch-portal' | 'supervisor-portal' | 'promise-calendar' | 'promise-tracker' | 'upload-cbs' | 'reports' | 'admin-panel' | 'audit-trail')[];
+  defaultTab: 'dashboard' | 'branch-portal' | 'supervisor-portal' | 'promise-calendar' | 'promise-tracker' | 'upload-cbs' | 'reports' | 'admin-panel' | 'audit-trail';
   canManageHierarchy: boolean;
   canConfigureKpis: boolean;
   canLockPeriods: boolean;
@@ -22,6 +22,9 @@ export interface RolePermissionConfig {
   canAddBranchNotes: boolean;
   canViewAuditLogs: boolean;
   canExportReports: boolean;
+  canMakePromise: boolean;
+  canUploadCbs: boolean;
+  canViewPromiseTracker: boolean;
 }
 
 export const ROLE_PERMISSIONS: Record<string, RolePermissionConfig> = {
@@ -32,7 +35,7 @@ export const ROLE_PERMISSIONS: Record<string, RolePermissionConfig> = {
     description: 'Complete system control over master KPI catalog, reporting week lockouts, organization hierarchy (3 Areas / 100 Branches), status threshold benchmarks, and cryptographic audit trails.',
     badgeClass: 'bg-purple-100 text-purple-800 border-purple-200 dark:bg-purple-950/50 dark:text-purple-300 dark:border-purple-800',
     accentColor: 'text-purple-600 dark:text-purple-400',
-    allowedTabs: ['dashboard', 'branch-portal', 'supervisor-portal', 'reports', 'admin-panel', 'audit-trail'],
+    allowedTabs: ['dashboard', 'branch-portal', 'supervisor-portal', 'promise-calendar', 'promise-tracker', 'upload-cbs', 'reports', 'admin-panel', 'audit-trail'],
     defaultTab: 'admin-panel',
     canManageHierarchy: true,
     canConfigureKpis: true,
@@ -47,6 +50,9 @@ export const ROLE_PERMISSIONS: Record<string, RolePermissionConfig> = {
     canAddBranchNotes: true,
     canViewAuditLogs: true,
     canExportReports: true,
+    canMakePromise: true,
+    canUploadCbs: true,
+    canViewPromiseTracker: true,
   },
   SUPER_ADMIN: {
     code: 'SUPER_ADMIN',
@@ -55,7 +61,7 @@ export const ROLE_PERMISSIONS: Record<string, RolePermissionConfig> = {
     description: 'Complete system control over master KPI catalog, reporting week lockouts, organization hierarchy (3 Areas / 100 Branches), status threshold benchmarks, and cryptographic audit trails.',
     badgeClass: 'bg-purple-100 text-purple-800 border-purple-200 dark:bg-purple-950/50 dark:text-purple-300 dark:border-purple-800',
     accentColor: 'text-purple-600 dark:text-purple-400',
-    allowedTabs: ['dashboard', 'branch-portal', 'supervisor-portal', 'reports', 'admin-panel', 'audit-trail'],
+    allowedTabs: ['dashboard', 'branch-portal', 'supervisor-portal', 'promise-calendar', 'promise-tracker', 'upload-cbs', 'reports', 'admin-panel', 'audit-trail'],
     defaultTab: 'admin-panel',
     canManageHierarchy: true,
     canConfigureKpis: true,
@@ -70,6 +76,9 @@ export const ROLE_PERMISSIONS: Record<string, RolePermissionConfig> = {
     canAddBranchNotes: true,
     canViewAuditLogs: true,
     canExportReports: true,
+    canMakePromise: true,
+    canUploadCbs: true,
+    canViewPromiseTracker: true,
   },
   REGIONAL_DIRECTOR: {
     code: 'REGIONAL_DIRECTOR',
@@ -78,7 +87,7 @@ export const ROLE_PERMISSIONS: Record<string, RolePermissionConfig> = {
     description: 'Executive command center across Southern Region (3 Areas, 100 Branches). Monitors aggregate pace vs. target, identifies at-risk clusters, compares Area performance, and issues executive notes.',
     badgeClass: 'bg-blue-100 text-blue-800 border-blue-200 dark:bg-blue-950/50 dark:text-blue-300 dark:border-blue-800',
     accentColor: 'text-blue-600 dark:text-blue-400',
-    allowedTabs: ['dashboard', 'supervisor-portal', 'branch-portal', 'reports', 'audit-trail'],
+    allowedTabs: ['dashboard', 'supervisor-portal', 'branch-portal', 'promise-tracker', 'reports', 'audit-trail'],
     defaultTab: 'dashboard',
     canManageHierarchy: false,
     canConfigureKpis: false,
@@ -93,6 +102,9 @@ export const ROLE_PERMISSIONS: Record<string, RolePermissionConfig> = {
     canAddBranchNotes: true,
     canViewAuditLogs: true,
     canExportReports: true,
+    canMakePromise: false,
+    canUploadCbs: false,
+    canViewPromiseTracker: true,
   },
   AREA_MANAGER: {
     code: 'AREA_MANAGER',
@@ -101,7 +113,7 @@ export const ROLE_PERMISSIONS: Record<string, RolePermissionConfig> = {
     description: 'Supervisory command over assigned Area (30-40 Branches across multiple Clusters). Tracks area target gap, ranks branches, evaluates daily pace curves, and issues supervisory follow-up directives.',
     badgeClass: 'bg-emerald-100 text-emerald-800 border-emerald-200 dark:bg-emerald-950/50 dark:text-emerald-300 dark:border-emerald-800',
     accentColor: 'text-emerald-600 dark:text-emerald-400',
-    allowedTabs: ['supervisor-portal', 'reports'],
+    allowedTabs: ['supervisor-portal', 'promise-tracker', 'reports'],
     defaultTab: 'supervisor-portal',
     canManageHierarchy: false,
     canConfigureKpis: false,
@@ -116,6 +128,9 @@ export const ROLE_PERMISSIONS: Record<string, RolePermissionConfig> = {
     canAddBranchNotes: false,
     canViewAuditLogs: false,
     canExportReports: true,
+    canMakePromise: false,
+    canUploadCbs: false,
+    canViewPromiseTracker: true,
   },
   AREA_CLUSTER: {
     code: 'AREA_CLUSTER',
@@ -124,7 +139,7 @@ export const ROLE_PERMISSIONS: Record<string, RolePermissionConfig> = {
     description: 'Direct field supervision over assigned Cluster of 10 branches. Continuously monitors daily progress, identifies behind-target branches, and guides branch managers with direct supervisory notes.',
     badgeClass: 'bg-cyan-100 text-cyan-800 border-cyan-200 dark:bg-cyan-950/50 dark:text-cyan-300 dark:border-cyan-800',
     accentColor: 'text-cyan-600 dark:text-cyan-400',
-    allowedTabs: ['supervisor-portal', 'reports'],
+    allowedTabs: ['supervisor-portal', 'promise-tracker', 'reports'],
     defaultTab: 'supervisor-portal',
     canManageHierarchy: false,
     canConfigureKpis: false,
@@ -139,6 +154,9 @@ export const ROLE_PERMISSIONS: Record<string, RolePermissionConfig> = {
     canAddBranchNotes: false,
     canViewAuditLogs: false,
     canExportReports: true,
+    canMakePromise: false,
+    canUploadCbs: false,
+    canViewPromiseTracker: true,
   },
   CLUSTER_OFFICER: {
     code: 'CLUSTER_OFFICER',
@@ -147,7 +165,7 @@ export const ROLE_PERMISSIONS: Record<string, RolePermissionConfig> = {
     description: 'Direct field supervision over assigned Cluster of 10 branches. Continuously monitors daily progress, identifies behind-target branches, and guides branch managers with direct supervisory notes.',
     badgeClass: 'bg-cyan-100 text-cyan-800 border-cyan-200 dark:bg-cyan-950/50 dark:text-cyan-300 dark:border-cyan-800',
     accentColor: 'text-cyan-600 dark:text-cyan-400',
-    allowedTabs: ['supervisor-portal', 'reports'],
+    allowedTabs: ['supervisor-portal', 'promise-tracker', 'reports'],
     defaultTab: 'supervisor-portal',
     canManageHierarchy: false,
     canConfigureKpis: false,
@@ -162,6 +180,9 @@ export const ROLE_PERMISSIONS: Record<string, RolePermissionConfig> = {
     canAddBranchNotes: false,
     canViewAuditLogs: false,
     canExportReports: true,
+    canMakePromise: false,
+    canUploadCbs: false,
+    canViewPromiseTracker: true,
   },
   BRANCH_MANAGER: {
     code: 'BRANCH_MANAGER',
@@ -170,7 +191,7 @@ export const ROLE_PERMISSIONS: Record<string, RolePermissionConfig> = {
     description: 'Branch operational head. Submits weekly KPI commitments, reviews daily progress, logs operational explanations, initiates audited commitment revisions with reasons, and drives target achievement.',
     badgeClass: 'bg-amber-100 text-amber-800 border-amber-200 dark:bg-amber-950/50 dark:text-amber-300 dark:border-amber-800',
     accentColor: 'text-amber-600 dark:text-amber-400',
-    allowedTabs: ['branch-portal', 'reports'],
+    allowedTabs: ['branch-portal', 'promise-calendar', 'reports'],
     defaultTab: 'branch-portal',
     canManageHierarchy: false,
     canConfigureKpis: false,
@@ -185,29 +206,9 @@ export const ROLE_PERMISSIONS: Record<string, RolePermissionConfig> = {
     canAddBranchNotes: true,
     canViewAuditLogs: false,
     canExportReports: true,
-  },
-  BRANCH_STAFF: {
-    code: 'BRANCH_STAFF',
-    title: 'Branch Staff / Officer',
-    category: 'Branch Operations',
-    description: 'Frontline Branch Officer / Maker. Enters daily progress metrics (deposits, account opening, digital banking registrations), adds operational day notes, and monitors branch pace in real time.',
-    badgeClass: 'bg-teal-100 text-teal-800 border-teal-200 dark:bg-teal-950/50 dark:text-teal-300 dark:border-teal-800',
-    accentColor: 'text-teal-600 dark:text-teal-400',
-    allowedTabs: ['branch-portal', 'reports'],
-    defaultTab: 'branch-portal',
-    canManageHierarchy: false,
-    canConfigureKpis: false,
-    canLockPeriods: false,
-    canManageThresholds: false,
-    canViewAllAreas: false,
-    canViewSupervisorOversight: false,
-    canPostSupervisorNotes: false,
-    canSubmitWeeklyCommitments: false, // Maker cannot alter baseline commitment without BM
-    canRequestCommitmentRevisions: false,
-    canEnterDailyProgress: true,
-    canAddBranchNotes: true,
-    canViewAuditLogs: false,
-    canExportReports: true,
+    canMakePromise: true,
+    canUploadCbs: false,
+    canViewPromiseTracker: false,
   },
 };
 

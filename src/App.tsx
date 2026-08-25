@@ -9,6 +9,9 @@ import { SupervisorView } from './components/SupervisorView';
 import { AdminView } from './components/AdminView';
 import { ReportsView } from './components/ReportsView';
 import { AuditTrailView } from './components/AuditTrailView';
+import { PromiseCalendarView } from './components/PromiseCalendarView';
+import { UploadCbsView } from './components/UploadCbsView';
+import { PromiseTrackerView } from './components/PromiseTrackerView';
 import { MobileDeviceFrame } from './components/MobileDeviceFrame';
 import { CheckCircle2, AlertCircle, ShieldAlert, ArrowRight } from 'lucide-react';
 import { getRoleConfig, isTabAllowed } from './utils/rolePermissions';
@@ -89,6 +92,12 @@ const MainContent: React.FC = () => {
         return <SupervisorView />;
       case 'admin-panel':
         return <AdminView />;
+      case 'promise-calendar':
+        return <PromiseCalendarView />;
+      case 'upload-cbs':
+        return <UploadCbsView />;
+      case 'promise-tracker':
+        return <PromiseTrackerView />;
       case 'reports':
         return <ReportsView />;
       case 'audit-trail':

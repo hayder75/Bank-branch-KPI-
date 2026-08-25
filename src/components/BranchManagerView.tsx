@@ -26,7 +26,7 @@ export const BranchManagerView: React.FC = () => {
     showToast
   } = useApp();
 
-  const currentBranchId = (currentUser.role === 'BRANCH_MANAGER' || currentUser.role === 'BRANCH_STAFF')
+  const currentBranchId = (currentUser.role === 'BRANCH_MANAGER')
     ? (currentUser.assignedBranchId || 1)
     : (selectedDrillDownBranchId || 1);
 
@@ -117,7 +117,7 @@ export const BranchManagerView: React.FC = () => {
         </div>
 
         {/* Branch selector for superiors */}
-        {currentUser.role !== 'BRANCH_MANAGER' && currentUser.role !== 'BRANCH_STAFF' ? (
+        {currentUser.role !== 'BRANCH_MANAGER' ? (
           <label className="flex items-center gap-2 h-10 pl-3 pr-1.5 bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-700 rounded-lg text-xs shadow-card cursor-pointer hover:border-slate-300 dark:hover:border-slate-600 transition w-fit max-w-full">
             <span className="text-slate-400 font-medium">Branch</span>
             <select
@@ -208,7 +208,7 @@ export const BranchManagerView: React.FC = () => {
                     {getStatusBadgeInfo(activeBranchKpi.status).label}
                   </span>
 
-                  {currentUser.role !== 'BRANCH_STAFF' && (
+                  {(
                     <button
                       onClick={() => setRevisionKpiRecord(activeBranchKpi)}
                       className="h-8 px-2.5 text-xs font-semibold rounded-lg bg-slate-50 dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-700 border border-slate-200/80 dark:border-slate-700 transition inline-flex items-center gap-1.5 cursor-pointer"
@@ -346,7 +346,7 @@ export const BranchManagerView: React.FC = () => {
                 Submitted by <strong className="text-slate-700 dark:text-slate-300">{currentBranch.managerName}</strong> for the Week 34 cycle.
               </p>
 
-              {currentUser.role !== 'BRANCH_STAFF' && (
+              {(
                 <button
                   onClick={() => {
                     const initialDraft: Record<number, string> = {};

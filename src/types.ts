@@ -1,12 +1,11 @@
-export type UserRole = 
+export type UserRole =
   | 'ADMIN'
-  | 'SUPER_ADMIN' 
-  | 'REGIONAL_DIRECTOR' 
-  | 'AREA_MANAGER' 
+  | 'SUPER_ADMIN'
+  | 'REGIONAL_DIRECTOR'
+  | 'AREA_MANAGER'
   | 'AREA_CLUSTER'
-  | 'CLUSTER_OFFICER' 
-  | 'BRANCH_MANAGER'
-  | 'BRANCH_STAFF';
+  | 'CLUSTER_OFFICER'
+  | 'BRANCH_MANAGER';
 
 export type ViewDensityMode = 'mobile-friendly' | 'compact';
 
@@ -182,4 +181,78 @@ export interface CalculatedBranchKpi {
   status: PerformanceStatus;
   notes: ProgressNote[];
   history: CommitmentHistory[];
+}
+
+// ============ PROMISE PLAN SYSTEM ============
+
+export type PromisePeriodType = 'WEEKLY' | 'MONTHLY';
+
+/** Stored snapshot; live status is always re-derived from today's date. */
+export type PromisePlanStatus = 'Open' | 'Closed';
+export type PromisePerfStatus = 'EXCEEDED' | 'ON_TRACK' | 'AT_RISK' | 'BEHIND_TARGET' | 'NO_DATA';
+
+export interface PromisePlan {
+  id: number;
+  branchId: number;
+  kpiId: number;
+  periodType: PromisePeriodType;
+  startDate: string; // YYYY-MM-DD (always a Monday for WEEKLY, day 1 for MONTHLY)
+  endDate: string;   // YYYY-MM-DD inclusive (Saturday for WEEKLY, month end for MONTHLY)
+  totalPromised: number;
+  workingDayCount: number;      // days in range excluding Sundays
+  dailyTarget: number;          // totalPromised / workingDayCount
+  status: PromisePlanStatus;    // snapshot at creation; re-derived live
+  submittedByUserId: number;
+  submittedByName: string;
+  createdAt: string;
+}
+
+/** One branch × one KPI × one day of actuals, sourced from CBS uploads. */
+export interface CbsDailyActual {
+  id: number;
+  date: string; // YYYY-MM-DD
+  branchId: number;
+  kpiId: number;
+  amount: number;
+  uploadId?: number;
+}
+
+export interface CbsUploadBatch {
+  id: number;
+  fileName: string;
+  businessDate: string; // YYYY-MM-DD
+  uploadedByUserId: number;
+  uploadedByName: string;
+  uploadedAt: string;
+  rowsTotal: number;
+  rowsAccepted: number;
+  rowsRejected: number;
+}
+
+export interface CbsRowError {
+  rowIndex: number;
+  identifier: string;
+  reason: string;
+}
+
+export interface CbsParseResult {
+  rowsTotal: number;
+  accepted: { date: string; branchId: number; kpiId: number; amount: number }[];
+  rejected: CbsRowError[];
+  unrecognizedColumns: string[];
+}
+
+export interface PromisePlanPerformance {
+  plan: PromisePlan;
+  kpi: KpiDefinition;
+  branch: Branch;
+  actualToDate: number;
+  expectedToDate: number;       // dailyTarget × elapsed working days (capped at plan end)
+  workingDayCount: number;
+  elapsedWorkingDays: number;
+  achievementPct: number;       // actualToDate / totalPromised
+  expectedPacePct: number;      // elapsedWorkingDays / workingDayCount
+  variancePct: number;          // achievementPct - expectedPacePct
+  status: PromisePerfStatus;
+  planStatus: PromisePlanStatus;
 }

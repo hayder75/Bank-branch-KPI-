@@ -7,6 +7,9 @@ import {
   Sliders,
   Shield,
   Calendar,
+  CalendarCheck,
+  TrendingUp,
+  CloudUpload,
   LogOut,
   Layers,
   ChevronLeft,
@@ -63,9 +66,21 @@ export const Sidebar: React.FC<SidebarProps> = ({ isMobileOpen, setIsMobileOpen 
     },
     {
       id: 'branch-portal',
-      label: currentUser.role === 'BRANCH_STAFF' ? 'Daily Entry' : 'Branch Operations',
+      label: 'Branch Operations',
       icon: Smartphone,
       allowed: isTabAllowed(currentUser.role, 'branch-portal')
+    },
+    {
+      id: 'promise-calendar',
+      label: 'Promise Plan',
+      icon: CalendarCheck,
+      allowed: isTabAllowed(currentUser.role, 'promise-calendar')
+    },
+    {
+      id: 'promise-tracker',
+      label: 'Promise Tracker',
+      icon: TrendingUp,
+      allowed: isTabAllowed(currentUser.role, 'promise-tracker')
     },
     {
       id: 'supervisor-portal',
@@ -78,6 +93,12 @@ export const Sidebar: React.FC<SidebarProps> = ({ isMobileOpen, setIsMobileOpen 
   ].filter(i => i.allowed);
 
   const systemMenu: NavItem[] = [
+    {
+      id: 'upload-cbs',
+      label: 'Upload CBS',
+      icon: CloudUpload,
+      allowed: isTabAllowed(currentUser.role, 'upload-cbs')
+    },
     {
       id: 'reports',
       label: 'Reports',

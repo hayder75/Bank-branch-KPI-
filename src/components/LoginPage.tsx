@@ -42,20 +42,11 @@ export const LoginPage: React.FC = () => {
     {
       role: 'BRANCH_MANAGER',
       roleTitle: 'Branch Manager',
-      userId: 9,
+      userId: 17,
       userName: 'Ahmed Mohammed',
       userEmail: 'ahmed.m@bank.et',
       scopeText: 'Hawassa Main (BR-001)',
       icon: Building2,
-    },
-    {
-      role: 'BRANCH_STAFF',
-      roleTitle: 'Branch Staff / Maker',
-      userId: 13,
-      userName: 'Bethlehem Tadesse',
-      userEmail: 'bethlehem.t@bank.et',
-      scopeText: 'Hawassa Main (Daily Entry)',
-      icon: FileCheck2,
     },
     {
       role: 'AREA_MANAGER',

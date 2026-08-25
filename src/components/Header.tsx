@@ -108,7 +108,7 @@ export const Header: React.FC = () => {
                   </span>
                 </div>
                 <span className="text-[10px] text-slate-400 leading-tight">
-                  {currentUser.role === 'BRANCH_MANAGER' || currentUser.role === 'BRANCH_STAFF'
+                  {currentUser.role === 'BRANCH_MANAGER'
                     ? 'Hawassa Main (BR-001)'
                     : currentUser.role === 'AREA_MANAGER'
                     ? 'Area 1 (35 Branches)'
@@ -233,21 +233,19 @@ export const Header: React.FC = () => {
               </button>
             )}
 
-            {/* 2. Branch Manager & Branch Staff Daily Entry Portal Tab */}
+            {/* 2. Branch Manager Daily Entry Portal Tab */}
             {isTabAllowed(currentUser.role, 'branch-portal') && (
               <button
                 id="nav-tab-branch-portal"
                 onClick={() => setActiveTab('branch-portal')}
                 className={`px-3 py-2 text-xs font-medium rounded-md whitespace-nowrap transition flex items-center gap-1.5 ${
                   activeTab === 'branch-portal'
-                    ? (currentUser.role === 'BRANCH_STAFF' ? 'bg-teal-600 text-white font-semibold' : 'bg-amber-600 text-white font-semibold')
+                    ? 'bg-amber-600 text-white font-semibold'
                     : 'text-slate-400 hover:text-slate-200 hover:bg-slate-800'
                 }`}
               >
                 <Smartphone className="w-3.5 h-3.5" />
-                {currentUser.role === 'BRANCH_STAFF' 
-                  ? 'Branch Staff Daily Entry (Maker)' 
-                  : 'Branch Daily Entry & Commitments'}
+                Branch Daily Entry & Commitments
               </button>
             )}
 
