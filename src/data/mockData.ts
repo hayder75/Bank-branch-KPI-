@@ -269,13 +269,15 @@ export const INITIAL_PERIODS: ReportingPeriod[] = [
   }
 ];
 
-// Generate initial commitments and daily progress for all 100 branches for Week 34
+// Sample data removed — system starts clean. Branch Managers create their own promises,
+// Admin uploads real CBS files, and every number shown afterwards comes from those actions.
 export function generateInitialCommitmentsAndProgress(): {
   commitments: WeeklyCommitment[];
   dailyProgress: DailyProgress[];
   notes: ProgressNote[];
   histories: CommitmentHistory[];
 } {
+  /* SAMPLE DATA DISABLED
   const commitments: WeeklyCommitment[] = [];
   const dailyProgress: DailyProgress[] = [];
   const notes: ProgressNote[] = [];
@@ -439,60 +441,11 @@ export function generateInitialCommitmentsAndProgress(): {
   });
 
   return { commitments, dailyProgress, notes, histories };
+  END OF SAMPLE DATA DISABLED */
+  return { commitments: [], dailyProgress: [], notes: [], histories: [] };
 }
 
-export const INITIAL_AUDIT_LOGS: AuditLog[] = [
-  {
-    id: 1,
-    userId: 17,
-    userName: 'Ahmed Mohammed (BM)',
-    userRole: 'BRANCH_MANAGER',
-    action: 'COMMITMENT_SUBMIT',
-    entityType: 'weekly_commitments',
-    entityId: 'BR-101-W34',
-    details: 'Submitted Week 34 commitments across 6 KPIs for Hawassa Main Branch.',
-    ipAddress: '197.156.78.42',
-    createdAt: '2026-08-18T08:30:00.000Z',
-  },
-  {
-    id: 2,
-    userId: 17,
-    userName: 'Ahmed Mohammed (BM)',
-    userRole: 'BRANCH_MANAGER',
-    action: 'COMMITMENT_REVISED',
-    entityType: 'weekly_commitments',
-    entityId: '1',
-    details: 'Revised Conventional Deposit from 4,500,000 to 5,000,000 ETB. Reason: Institutional client payroll.',
-    oldState: '{"committedValue": 4500000}',
-    newState: '{"committedValue": 5000000}',
-    ipAddress: '197.156.78.42',
-    createdAt: '2026-08-18T09:45:00.000Z',
-  },
-  {
-    id: 3,
-    userId: 6,
-    userName: 'Segni (Cluster Officer)',
-    userRole: 'CLUSTER_OFFICER',
-    action: 'SUPERVISOR_NOTE_ADDED',
-    entityType: 'progress_notes',
-    entityId: '1',
-    details: 'Logged supervisor follow-up note for Hawassa Main Conventional Deposit.',
-    ipAddress: '197.156.78.11',
-    createdAt: '2026-08-22T09:15:00.000Z',
-  },
-  {
-    id: 4,
-    userId: 1,
-    userName: 'Solomon Bekele (Admin)',
-    userRole: 'SUPER_ADMIN',
-    action: 'REPORTING_PERIOD_OPENED',
-    entityType: 'reporting_periods',
-    entityId: '1',
-    details: 'Opened Reporting Week 34 for Regional KPI submissions.',
-    ipAddress: '10.0.4.15',
-    createdAt: '2026-08-18T06:00:00.000Z',
-  }
-];
+export const INITIAL_AUDIT_LOGS: AuditLog[] = [];
 
 // ============================================================
 // PROMISE PLAN + CBS ACTUALS SEED DATA (deterministic demo)
@@ -503,6 +456,7 @@ export function generateInitialPromiseData(): {
   cbsActuals: CbsDailyActual[];
   cbsUploads: CbsUploadBatch[];
 } {
+  /* SAMPLE DATA DISABLED
   const promisePlans: PromisePlan[] = [];
   const cbsActuals: CbsDailyActual[] = [];
   const cbsUploads: CbsUploadBatch[] = [];
@@ -605,4 +559,6 @@ export function generateInitialPromiseData(): {
   });
 
   return { promisePlans, cbsActuals, cbsUploads };
+  END OF SAMPLE DATA DISABLED */
+  return { promisePlans: [], cbsActuals: [], cbsUploads: [] };
 }
