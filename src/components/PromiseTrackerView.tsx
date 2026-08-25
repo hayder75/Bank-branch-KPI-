@@ -190,55 +190,53 @@ export const PromiseTrackerView: React.FC = () => {
         </div>
       </div>
 
-      {/* Table */}
+      {/* Table — fits the screen, no side-scrolling */}
       <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 overflow-hidden shadow-card">
-        <div className="overflow-x-auto">
-          <table className="w-full text-xs min-w-[900px]">
-            <thead>
-              <tr className="bg-slate-50 dark:bg-slate-950 text-left text-[10px] uppercase tracking-wide text-slate-400">
-                <th className="p-3 font-bold">Branch</th>
-                <th className="p-3 font-bold">Code</th>
-                <th className="p-3 font-bold">Area</th>
-                <th className="p-3 font-bold">Cluster</th>
-                <th className="p-3 font-bold text-right">Promised</th>
-                <th className="p-3 font-bold text-right">Expected by Now</th>
-                <th className="p-3 font-bold text-right">Collected</th>
-                <th className="p-3 font-bold text-right">Achieved</th>
-                <th className="p-3 font-bold">Performance</th>
-              </tr>
-            </thead>
-            <tbody>
-              {rows.length === 0 && (
-                <tr><td colSpan={9} className="p-8 text-center text-slate-400">No promises match the current filters.</td></tr>
-              )}
-              {rows.map(r => (
+        <table className="w-full text-[11px]">
+          <thead>
+            <tr className="bg-slate-50 dark:bg-slate-950 text-left text-[9px] uppercase tracking-wide text-slate-400">
+              <th className="p-2.5 font-bold">Branch</th>
+              <th className="p-2.5 font-bold text-right">Promised</th>
+              <th className="p-2.5 font-bold text-right hidden sm:table-cell">Expected</th>
+              <th className="p-2.5 font-bold text-right">Collected</th>
+              <th className="p-2.5 font-bold text-right">%</th>
+              <th className="p-2.5 font-bold hidden md:table-cell">Area</th>
+              <th className="p-2.5 font-bold">Status</th>
+            </tr>
+          </thead>
+          <tbody>
+            {rows.length === 0 && (
+              <tr><td colSpan={7} className="p-8 text-center text-slate-400">No promises match the current filters.</td></tr>
+            )}
+            {rows.map(r => {
+              const pctColor = r.variance >= -5 ? 'text-emerald-600 dark:text-emerald-400' : r.variance >= -15 ? 'text-amber-600 dark:text-amber-400' : 'text-rose-500';
+              return (
                 <tr key={r.branch.id} className="border-t border-slate-100 dark:border-slate-800 hover:bg-slate-50/60 dark:hover:bg-slate-800/30">
-                  <td className="p-3 font-bold text-slate-800 dark:text-slate-100">{r.branch.name}</td>
-                  <td className="p-3 font-mono text-[11px] text-slate-400">{r.branch.code || '—'}</td>
-                  <td className="p-3 text-slate-500">{r.area?.name?.replace(' Area', '')}</td>
-                  <td className="p-3 text-slate-500">{r.cluster?.name?.replace(' Cluster', '')}</td>
-                  <td className="p-3 text-right font-bold text-slate-700 dark:text-slate-200">{formatETB(r.promised)}</td>
-                  <td className="p-3 text-right text-slate-400">{formatETB(r.expected)}</td>
-                  <td className="p-3 text-right font-semibold text-blue-600 dark:text-blue-400">{formatETB(r.actual)}</td>
-                  <td className="p-3 text-right">
-                    <span className={`font-bold ${r.achievementPct >= 100 ? 'text-emerald-600' : r.variance >= -5 ? 'text-blue-600' : r.variance >= -15 ? 'text-amber-600' : 'text-rose-600'}`}>
-                      {r.achievementPct.toFixed(0)}%
-                    </span>
-                    <div className={`text-[9px] ${r.variance >= 0 ? 'text-emerald-500' : 'text-rose-400'}`}>
-                      {r.variance >= 0 ? '+' : ''}{r.variance.toFixed(0)} pts vs pace
+                  <td className="p-2.5 min-w-0">
+                    <span className="block font-bold text-slate-800 dark:text-slate-100 truncate max-w-[130px] sm:max-w-none">{r.branch.name}</span>
+                    <span className="block text-[9px] text-slate-400 font-mono">{r.branch.code || 'no code'}<span className="md:hidden"> · {r.cluster?.name?.replace(' Cluster', '')}</span></span>
+                  </td>
+                  <td className="p-2.5 text-right font-bold text-slate-700 dark:text-slate-200 tabular-nums whitespace-nowrap">{formatETB(r.promised)}</td>
+                  <td className="p-2.5 text-right text-slate-400 tabular-nums whitespace-nowrap hidden sm:table-cell">{formatETB(r.expected)}</td>
+                  <td className="p-2.5 text-right font-semibold text-blue-600 dark:text-blue-400 tabular-nums whitespace-nowrap">{formatETB(r.actual)}</td>
+                  <td className="p-2.5 text-right">
+                    <span className={`font-bold tabular-nums ${pctColor}`}>{r.achievementPct.toFixed(0)}%</span>
+                    <div className={`text-[8px] font-semibold ${r.variance >= 0 ? 'text-emerald-500' : 'text-rose-400'}`}>
+                      {r.variance >= 0 ? '+' : ''}{r.variance.toFixed(0)}
                     </div>
                   </td>
-                  <td className="p-3">
-                    <span className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full border text-[10px] font-bold ${PERF_CHIP[r.status]}`}>
+                  <td className="p-2.5 text-slate-500 hidden md:table-cell">{r.area?.name?.replace(' Area', '')}</td>
+                  <td className="p-2.5">
+                    <span className={`inline-flex items-center px-1.5 py-0.5 rounded-full border text-[8px] font-bold whitespace-nowrap ${PERF_CHIP[r.status]}`}>
                       {PERF_LABEL[r.status]}
                     </span>
-                    <span className="block text-[9px] text-slate-400 mt-0.5">{Array.from(r.planStatuses).join(' · ')}</span>
+                    <span className="block text-[8px] text-slate-400 mt-0.5">{Array.from(r.planStatuses).join(' · ')}</span>
                   </td>
                 </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+              );
+            })}
+          </tbody>
+        </table>
       </div>
 
       <p className="flex items-start gap-2 text-[11px] text-slate-400 px-1">

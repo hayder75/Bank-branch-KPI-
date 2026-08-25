@@ -58,39 +58,8 @@ export const Sidebar: React.FC<SidebarProps> = ({ isMobileOpen, setIsMobileOpen 
   };
 
   const mainMenu: NavItem[] = [
-    {
-      id: 'dashboard',
-      label: 'Dashboard',
-      icon: Activity,
-      allowed: isTabAllowed(currentUser.role, 'dashboard')
-    },
-    {
-      id: 'branch-portal',
-      label: 'Branch Operations',
-      icon: Smartphone,
-      allowed: isTabAllowed(currentUser.role, 'branch-portal')
-    },
-    {
-      id: 'promise-calendar',
-      label: 'Promise Plan',
-      icon: CalendarCheck,
-      allowed: isTabAllowed(currentUser.role, 'promise-calendar')
-    },
-    {
-      id: 'promise-tracker',
-      label: 'Promise Tracker',
-      icon: TrendingUp,
-      allowed: isTabAllowed(currentUser.role, 'promise-tracker')
-    },
-    {
-      id: 'supervisor-portal',
-      label: currentUser.role === 'AREA_CLUSTER' || currentUser.role === 'CLUSTER_OFFICER'
-        ? 'Cluster Oversight'
-        : 'Supervision',
-      icon: Users,
-      allowed: isTabAllowed(currentUser.role, 'supervisor-portal')
-    },
-  ].filter(i => i.allowed);
+    
+ ].filter(i => i.allowed);
 
   const systemMenu: NavItem[] = [
     {

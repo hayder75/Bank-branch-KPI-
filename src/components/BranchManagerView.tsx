@@ -1,34 +1,26 @@
-import React, { useState, useMemo, useEffect } from 'react';
+import React, { useState, useMemo } from 'react';
 import {
   Edit3,
   MessageSquare,
-  FileCheck,
-  CloudUpload,
-  CalendarDays
+  CalendarDays,
 } from 'lucide-react';
-import { PromiseInsights } from './PromiseInsights';
 import { WindowPickerCalendar } from './WindowPickerCalendar';
 import { useApp } from '../context/AppContext';
 import { DayOfWeek } from '../types';
-import { formatValue, getStatusBadgeInfo } from '../utils/calculations';
+import { formatValue } from '../utils/calculations';
 import {
   resolvePeriodRange, workingDaysBetween, todayISO, fromISODate, derivePlanStatus,
+  startOfWeek, endOfWeek,
 } from '../utils/promiseEngine';
-import { DailyPaceChart } from './DailyPaceChart';
 import { RevisionModal } from './RevisionModal';
-
-const DAY_ORDER: DayOfWeek[] = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
 
 export const BranchManagerView: React.FC = () => {
   const {
     currentUser,
     promiseKpiRecords,
     branches,
-    kpis,
     selectedDrillDownBranchId,
     setSelectedDrillDownBranchId,
-    showToast,
-    // promise window state (shared with calendar picker)
     promiseAnchorDate,
     setPromiseAnchorDate,
     promiseWindowType,
@@ -44,105 +36,79 @@ export const BranchManagerView: React.FC = () => {
     return branches.find(b => b.id === currentBranchId) || branches[0];
   }, [branches, currentBranchId]);
 
-  // All promises for this branch in the selected window
-  const branchKpiRecords = useMemo(() => {
-    return promiseKpiRecords.filter(r => r.branch.id === currentBranch.id && r.kpi.isActive);
-  }, [promiseKpiRecords, currentBranch.id]);
-
-  const [selectedKpiId, setSelectedKpiId] = useState<number>(0);
-  const activeKpiId = branchKpiRecords.some(r => r.kpi.id === selectedKpiId)
-    ? selectedKpiId
-    : (branchKpiRecords[0]?.kpi.id || 1);
-
-  const today = todayISO();
-
-  // Selected window details
-  const winRange = useMemo(() => resolvePeriodRange(promiseAnchorDate, promiseWindowType), [promiseAnchorDate, promiseWindowType]);
-  const wdays = useMemo(() => workingDaysBetween(winRange.startDate, winRange.endDate), [winRange]);
-
-  const daysList: { day: DayOfWeek; label: string; dateStr: string }[] = useMemo(() => {
-    return wdays.map(d => ({
-      day: fromISODate(d).toLocaleDateString('en-US', { weekday: 'long' }) as DayOfWeek,
-      label: fromISODate(d).toLocaleDateString('en-US', { weekday: 'short' }),
-      dateStr: fromISODate(d).toLocaleDateString('en-US', { month: 'short', day: 'numeric' }),
-    }));
-  }, [wdays]);
-
-  const todayDayName = fromISODate(today).toLocaleDateString('en-US', { weekday: 'long' }) as DayOfWeek;
-  const [preferredDay, setPreferredDay] = useState<DayOfWeek>(todayDayName);
-  // Keep a valid day inside the selected window; default to "today" when possible
-  const activeDay: DayOfWeek = daysList.some(d => d.day === preferredDay)
-    ? preferredDay
-    : (daysList.find(d => d.day === todayDayName)?.day || daysList[0]?.day || 'Monday');
-
-  const activeBranchKpi = useMemo(() => {
-    return branchKpiRecords.find(r => r.kpi.id === activeKpiId) || branchKpiRecords[0];
-  }, [branchKpiRecords, activeKpiId]);
-
-  useEffect(() => {
-    if (activeBranchKpi) {
-      // reset KPI selection if it no longer exists in this window
-      if (!branchKpiRecords.some(r => r.kpi.id === selectedKpiId)) {
-        setSelectedKpiId(branchKpiRecords[0]?.kpi.id || 0);
-      }
-    }
-  }, [activeBranchKpi, branchKpiRecords, selectedKpiId]);
-
-  const [revisionKpiRecord, setRevisionKpiRecord] = useState<any | null>(null);
-
-  // Notes across all of this branch's promises in the window (BM view shows its own notes too)
-  const branchNotes = useMemo(
-    () => notes.filter(n => branchKpiRecords.some(r => r.commitment.id === n.commitmentId)),
-    [notes, branchKpiRecords]
+  // Promises of this branch inside the selected window
+  const records = useMemo(
+    () => promiseKpiRecords.filter(r => r.branch.id === currentBranch.id && r.kpi.isActive),
+    [promiseKpiRecords, currentBranch.id]
   );
 
-  const windowLabel = `${promiseWindowType === 'WEEKLY' ? 'Week' : 'Month'} · ${formatDayShort(winRange.startDate)} → ${formatDayShort(winRange.endDate)}`;
-  const planIsClosed = activeBranchKpi ? derivePlanStatus({
-    startDate: winRange.startDate,
-    endDate: winRange.endDate,
-  }) === 'Closed' : false;
+  const [revisionRecord, setRevisionRecord] = useState<any | null>(null);
+
+  const today = todayISO();
+  const winRange = useMemo(() => resolvePeriodRange(promiseAnchorDate, promiseWindowType), [promiseAnchorDate, promiseWindowType]);
+  const wdays = useMemo(() => workingDaysBetween(winRange.startDate, winRange.endDate), [winRange]);
+  const elapsedWdays = wdays.filter(d => d <= today);
+  const daysLeft = wdays.length - elapsedWdays.length;
+
+  // Week strip: inside a MONTHLY window show the week around today; weekly shows the whole window
+  const visibleDays = useMemo(() => {
+    if (!wdays.length) return [] as string[];
+    if (promiseWindowType === 'WEEKLY') return wdays;
+    const ws = startOfWeek(promiseAnchorDate), we = endOfWeek(promiseAnchorDate);
+    const inWeek = wdays.filter(d => d >= ws && d <= we);
+    return inWeek.length ? inWeek : wdays.slice(0, 6);
+  }, [wdays, promiseWindowType, promiseAnchorDate]);
+
+  const dayDateMap = useMemo(() => {
+    const m: Record<string, string> = {};
+    visibleDays.forEach(d => {
+      const name = fromISODate(d).toLocaleDateString('en-US', { weekday: 'long' }) as DayOfWeek;
+      m[name] = d;
+    });
+    return m;
+  }, [visibleDays]);
+  const planIsClosed = derivePlanStatus({ startDate: winRange.startDate, endDate: winRange.endDate }) === 'Closed';
+
+  // Precise totals for the strip
+  const totals = useMemo(() => ({
+    promised: records.reduce((s, r) => s + r.commitment.committedValue, 0),
+    collected: records.reduce((s, r) => s + r.cumulativeActual, 0),
+    expected: records.reduce((s, r) => s + (r.commitment.committedValue * r.expectedPacePct) / 100, 0),
+  }), [records]);
+  const achievement = totals.promised > 0 ? (totals.collected / totals.promised) * 100 : 0;
+  const pacePct = totals.promised > 0 ? (totals.expected / totals.promised) * 100 : 0;
+
+  const branchNotes = useMemo(
+    () => notes
+      .filter(n => records.some(r => r.commitment.id === n.commitmentId))
+      .sort((a, b) => b.createdAt.localeCompare(a.createdAt)),
+    [notes, records]
+  );
 
   return (
-    <div className="space-y-5 w-full pb-16 lg:pb-8">
+    <div className="space-y-4 w-full pb-16 lg:pb-8">
 
-      {/* Welcome / branch header */}
-      <div className="flex flex-col md:flex-row md:items-center justify-between gap-3 pt-1">
-        <div>
-          <h2 className="text-xl sm:text-2xl font-extrabold tracking-tight text-slate-900 dark:text-white">
+      {/* Compact header */}
+      <div className="flex flex-wrap items-center justify-between gap-2 pt-0.5">
+        <div className="min-w-0">
+          <h2 className="text-sm sm:text-base font-extrabold tracking-tight text-slate-900 dark:text-white truncate">
             {currentBranch.name}
+            <span className="ml-2 text-[10px] font-mono text-slate-400">{currentBranch.code || 'no code'}</span>
           </h2>
-          <p className="text-xs sm:text-sm text-slate-500 dark:text-slate-400 mt-1 flex flex-wrap items-center gap-x-2 gap-y-1">
-            <span className="font-bold text-slate-700 dark:text-slate-300">{currentBranch.code || 'no code'}</span>
-            <span className="text-slate-300 dark:text-slate-600">·</span>
-            <span>{currentBranch.tier} tier</span>
-            <span className="text-slate-300 dark:text-slate-600">·</span>
-            <span>Area {currentBranch.areaId} / Cluster {currentBranch.clusterId}</span>
-            <span className="text-slate-300 dark:text-slate-600">·</span>
-            <span>BM: <strong className="font-semibold text-slate-700 dark:text-slate-300">{currentBranch.managerName}</strong></span>
+          <p className="text-[10px] text-slate-400 mt-0.5 truncate">
+            Your promises vs CBS collections · {winRange.startDate} → {winRange.endDate}
           </p>
         </div>
-
-        {/* Branch selector for superiors */}
-        {currentUser.role !== 'BRANCH_MANAGER' ? (
-          <label className="flex items-center gap-2 h-10 pl-3 pr-1.5 bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-700 rounded-lg text-xs shadow-card cursor-pointer hover:border-slate-300 dark:hover:border-slate-600 transition w-fit max-w-full">
-            <span className="text-slate-400 font-medium">Branch</span>
-            <select
-              id="switch-bm-branch-select"
-              value={currentBranch.id}
-              onChange={(e) => setSelectedDrillDownBranchId(parseInt(e.target.value, 10))}
-              className="bg-transparent text-slate-900 dark:text-slate-100 font-semibold focus:outline-none cursor-pointer pr-0.5"
-            >
-              {branches.map(b => (
-                <option key={b.id} value={b.id}>
-                  {b.name} ({b.code || 'no code'})
-                </option>
-              ))}
-            </select>
-          </label>
-        ) : null}
+        <span className={`shrink-0 px-2 py-1 rounded-lg text-[10px] font-bold border ${
+          planIsClosed
+            ? 'bg-slate-100 text-slate-500 border-slate-200 dark:bg-slate-900 dark:text-slate-400 dark:border-slate-800'
+            : 'bg-emerald-50 text-emerald-700 border-emerald-200 dark:bg-emerald-950/40 dark:text-emerald-300 dark:border-emerald-800'
+        }`}>
+          {planIsClosed ? 'Closed' : 'Open'} · {daysLeft > 0 ? `${daysLeft} working day${daysLeft !== 1 ? 's' : ''} left` : 'window ended'}
+        </span>
       </div>
 
-      {/* Clickable calendar — changes every chart below to that week/month */}
+      {/* Window picker — click a date to change what you see */}
       <WindowPickerCalendar
         anchorDate={promiseAnchorDate}
         windowType={promiseWindowType}
@@ -150,274 +116,156 @@ export const BranchManagerView: React.FC = () => {
         onToggleWindow={setPromiseWindowType}
       />
 
-      {/* Promise performance overview (region-grade charts, scoped to this branch) */}
-      <PromiseInsights fixedBranchId={currentBranch.id} />
-
-      {/* KPI selector cards — one per promise in the selected window */}
-      <div className="flex items-stretch gap-2.5 overflow-x-auto pb-1 snap-x snap-proximity [scrollbar-width:none] [-ms-overflow-style:none] [&::-webkit-scrollbar]:hidden">
-        {branchKpiRecords.map((item) => {
-          const isSelected = item.kpi.id === activeKpiId;
-          const statusInfo = getStatusBadgeInfo(item.status);
-
-          return (
-            <button
-              key={item.kpi.id}
-              onClick={() => setSelectedKpiId(item.kpi.id)}
-              className={`flex-shrink-0 snap-start text-left p-3.5 rounded-xl border transition-all min-w-[190px] cursor-pointer ${
-                isSelected
-                  ? 'bg-slate-900 dark:bg-blue-600 border-slate-900 dark:border-blue-600 text-white shadow-card'
-                  : 'bg-white dark:bg-slate-900 text-slate-800 dark:text-slate-200 border-slate-200/80 dark:border-slate-800 shadow-card hover:border-slate-300 dark:hover:border-slate-600'
-              }`}
-            >
-              <div className="flex items-center justify-between gap-2 text-[10px] font-bold uppercase tracking-wider opacity-70 mb-1">
-                <span className="truncate">{item.kpi.category}</span>
-                <span className="tabular-nums">{item.achievementPct.toFixed(0)}%</span>
-              </div>
-              <div className={`text-xs font-bold truncate ${isSelected ? 'text-white' : 'text-slate-900 dark:text-white'}`}>
-                {item.kpi.name}
-              </div>
-              <div className="mt-1.5 flex items-center justify-between gap-2">
-                <span className={`text-sm font-extrabold tabular-nums ${isSelected ? 'text-white' : 'text-slate-900 dark:text-white'}`}>
-                  {formatValue(item.cumulativeActual, item.kpi)}
-                </span>
-                <span className={`text-[9px] font-bold px-1.5 py-0.5 rounded-md whitespace-nowrap ${
-                  isSelected
-                    ? 'bg-white/20 text-white'
-                    : statusInfo.badgeClass
-                }`}>
-                  {statusInfo.label}
-                </span>
-              </div>
-            </button>
-          );
-        })}
-        {branchKpiRecords.length === 0 && (
-          <div className="w-full text-center py-6 border border-dashed border-slate-200 dark:border-slate-800 rounded-xl text-xs text-slate-400">
-            No promises for this {windowLabel.toLowerCase()} — create one from the <strong>Promise Plan</strong> page or pick another date above.
-          </div>
-        )}
-      </div>
-
-      {activeBranchKpi && (
-        <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
-
-          {/* Main console */}
-          <div className="lg:col-span-2 space-y-4">
-
-            {/* Promise tracking card */}
-            <div className="bg-white dark:bg-slate-900 rounded-xl border border-slate-200/80 dark:border-slate-800 shadow-card p-4 sm:p-5 space-y-4">
-
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <div>
-                  <p className="text-[11px] font-semibold text-slate-400 uppercase tracking-wider flex items-center gap-1.5">
-                    <CalendarDays className="w-3.5 h-3.5" />
-                    {promiseWindowType === 'WEEKLY' ? 'Weekly' : 'Monthly'} promise · {activeBranchKpi.kpi.name}
-                  </p>
-                  <div className="flex items-baseline gap-2 mt-0.5">
-                    <span className="text-xl font-extrabold text-slate-900 dark:text-white tracking-tight tabular-nums">
-                      {formatValue(activeBranchKpi.cumulativeActual, activeBranchKpi.kpi)}
-                    </span>
-                    <span className="text-xs text-slate-400 font-medium tabular-nums">
-                      of {formatValue(activeBranchKpi.commitment.committedValue, activeBranchKpi.kpi)}
-                    </span>
-                    <span className="text-[11px] font-bold px-1.5 py-0.5 rounded-md bg-slate-50 dark:bg-slate-800 border border-slate-100 dark:border-slate-700 text-slate-600 dark:text-slate-300 tabular-nums">
-                      {activeBranchKpi.achievementPct.toFixed(0)}%
-                    </span>
-                  </div>
-                </div>
-
-                <div className="flex items-center gap-2">
-                  <span className={`px-2 py-1 rounded-md text-[10px] font-bold border ${getStatusBadgeInfo(activeBranchKpi.status).badgeClass}`}>
-                    {getStatusBadgeInfo(activeBranchKpi.status).label}
-                  </span>
-
-                  {!planIsClosed && (
-                    <button
-                      onClick={() => setRevisionKpiRecord(activeBranchKpi)}
-                      className="h-8 px-2.5 text-xs font-semibold rounded-lg bg-slate-50 dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-700 border border-slate-200/80 dark:border-slate-700 transition inline-flex items-center gap-1.5 cursor-pointer"
-                      title="Revise the promised amount (audited)"
-                    >
-                      <Edit3 className="w-3.5 h-3.5" />
-                      <span>Revise</span>
-                    </button>
-                  )}
-                </div>
-              </div>
-
-              {/* Metric tiles */}
-              <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
-                <div className="p-3 bg-white dark:bg-slate-900 rounded-lg border border-slate-200/80 dark:border-slate-700">
-                  <span className="text-[10px] text-slate-400 uppercase font-bold tracking-wider block">Promised</span>
-                  <div className="text-sm font-extrabold text-slate-900 dark:text-white mt-1 tabular-nums">
-                    {formatValue(activeBranchKpi.commitment.committedValue, activeBranchKpi.kpi)}
-                  </div>
-                </div>
-
-                <div className="p-3 bg-slate-50 dark:bg-slate-800 rounded-lg border border-slate-100 dark:border-slate-700">
-                  <span className="text-[10px] text-slate-400 uppercase font-bold tracking-wider block">{activeDay} Collected</span>
-                  <div className="text-sm font-extrabold text-slate-900 dark:text-white mt-1 tabular-nums">
-                    {formatValue(activeBranchKpi.dailyEntries[activeDay]?.dailyValue || 0, activeBranchKpi.kpi)}
-                  </div>
-                </div>
-
-                <div className="p-3 bg-white dark:bg-slate-900 rounded-lg border border-slate-200/80 dark:border-slate-700">
-                  <span className="text-[10px] text-slate-400 uppercase font-bold tracking-wider block">Cumulative</span>
-                  <div className="text-sm font-extrabold text-slate-900 dark:text-white mt-1 tabular-nums">
-                    {formatValue(activeBranchKpi.cumulativeActual, activeBranchKpi.kpi)}
-                  </div>
-                </div>
-
-                <div className="p-3 bg-white dark:bg-slate-900 rounded-lg border border-slate-200/80 dark:border-slate-700">
-                  <span className="text-[10px] text-slate-400 uppercase font-bold tracking-wider block">Progress Gap</span>
-                  <div className={`text-sm font-extrabold mt-1 tabular-nums ${activeBranchKpi.gap >= 0 ? 'text-emerald-600 dark:text-emerald-400' : 'text-rose-500'}`}>
-                    {activeBranchKpi.gap >= 0 ? '+' : ''}{formatValue(activeBranchKpi.gap, activeBranchKpi.kpi)}
-                  </div>
-                </div>
-              </div>
-
-              {/* Day selector — CBS figures per day */}
-              <div className="space-y-2.5">
-                <div className="flex items-center justify-between">
-                  <label className="text-xs font-bold text-slate-700 dark:text-slate-300">CBS Daily Figures</label>
-                  <span className="text-[11px] text-slate-400 font-medium">{windowLabel}</span>
-                </div>
-
-                <div className="grid grid-cols-3 sm:grid-cols-6 gap-1.5">
-                  {daysList.map((d) => {
-                    const isCurrent = d.day === activeDay;
-                    const hasData = (activeBranchKpi.dailyEntries[d.day]?.dailyValue || 0) > 0;
-                    return (
-                      <button
-                        key={d.day}
-                        type="button"
-                        onClick={() => setPreferredDay(d.day)}
-                        className={`p-2 rounded-lg border text-center transition cursor-pointer ${
-                          isCurrent
-                            ? 'bg-slate-900 dark:bg-blue-600 text-white border-slate-900 dark:border-blue-600'
-                            : hasData
-                            ? 'bg-emerald-50 dark:bg-emerald-900/20 text-emerald-700 dark:text-emerald-300 border-emerald-200 dark:border-emerald-800 font-semibold'
-                            : 'bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-400 border-slate-200/80 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800'
-                        }`}
-                      >
-                        <span className="text-xs font-bold block">{d.label}</span>
-                        <span className={`text-[10px] block mt-0.5 ${isCurrent ? 'text-white/70' : 'text-slate-400'}`}>
-                          {d.dateStr}
-                        </span>
-                      </button>
-                    );
-                  })}
-                </div>
-
-                {/* CBS source note replaces manual entry — actuals come from Admin uploads */}
-                <div className="bg-slate-50/80 dark:bg-slate-800/50 p-3.5 rounded-lg border border-slate-100 dark:border-slate-700 flex items-start gap-2.5">
-                  <CloudUpload className="w-4 h-4 text-purple-500 shrink-0 mt-0.5" />
-                  <div className="text-[11px] text-slate-500 dark:text-slate-400 leading-relaxed">
-                    Daily actuals are loaded by the Admin via <strong className="text-slate-700 dark:text-slate-200">Upload CBS</strong> and cannot be typed manually.
-                    Green days have CBS figures; empty days are awaiting the daily file.
-                  </div>
-                </div>
-              </div>
-            </div>
-
-            {/* Pace chart */}
-            <DailyPaceChart branchKpi={activeBranchKpi} />
-          </div>
-
-          {/* Side column */}
-          <div className="space-y-4">
-
-            {/* Promise status */}
-            <div className="bg-white dark:bg-slate-900 rounded-xl border border-slate-200/80 dark:border-slate-800 shadow-card p-4 sm:p-5 space-y-3">
-              <div className="flex items-center justify-between">
-                <h4 className="text-[13px] font-bold text-slate-900 dark:text-white flex items-center gap-2">
-                  <FileCheck className="w-4 h-4 text-slate-400" />
-                  <span>Promise Status</span>
-                </h4>
-                <span className={`px-2 py-0.5 rounded-md text-[10px] font-bold border ${
-                  planIsClosed
-                    ? 'bg-slate-100 text-slate-500 border-slate-200 dark:bg-slate-900 dark:text-slate-400 dark:border-slate-800'
-                    : 'bg-emerald-50 dark:bg-emerald-900/20 text-emerald-700 dark:text-emerald-300 border-emerald-200 dark:border-emerald-800'
-                }`}>
-                  {planIsClosed ? 'Closed' : 'Open'}
-                </span>
-              </div>
-              <p className="text-xs text-slate-500 dark:text-slate-400 leading-relaxed">
-                Promised by <strong className="text-slate-700 dark:text-slate-300">{activeBranchKpi.commitment.submittedByUserId ? currentBranch.managerName : '—'}</strong> for the {windowLabel}.
-                Expected pace by now: <strong className="text-slate-700 dark:text-slate-300">{activeBranchKpi.expectedPacePct.toFixed(0)}%</strong>.
-              </p>
-            </div>
-
-            {/* Notes */}
-            <div className="bg-white dark:bg-slate-900 rounded-xl border border-slate-200/80 dark:border-slate-800 shadow-card p-4 sm:p-5 space-y-3">
-              <div className="flex items-center justify-between">
-                <h4 className="text-[13px] font-bold text-slate-900 dark:text-white flex items-center gap-2">
-                  <MessageSquare className="w-4 h-4 text-slate-400" />
-                  <span>Notes & Follow-ups</span>
-                </h4>
-                <span className="text-[10px] font-bold px-1.5 py-0.5 rounded-md bg-slate-50 dark:bg-slate-800 border border-slate-100 dark:border-slate-700 text-slate-500 dark:text-slate-400">
-                  {branchNotes.length}
-                </span>
-              </div>
-
-              {branchNotes.length === 0 ? (
-                <div className="text-center py-5 text-xs text-slate-400 dark:text-slate-500 border border-dashed border-slate-200 dark:border-slate-700 rounded-lg">
-                  No notes recorded yet. Supervisors and the Regional Director can post follow-ups on your promises.
-                </div>
-              ) : (
-                <div className="space-y-2 max-h-72 overflow-y-auto pr-1">
-                  {branchNotes.map((note) => {
-                    const isSupervisor = note.noteType === 'SUPERVISOR_FOLLOW_UP' || note.noteType === 'EXECUTIVE_FLAG';
-                    const kpiOfNote = branchKpiRecords.find(r => r.commitment.id === note.commitmentId)?.kpi;
-                    return (
-                      <div
-                        key={note.id}
-                        className={`p-3 rounded-lg border text-xs space-y-1.5 ${
-                          isSupervisor
-                            ? 'bg-amber-50/70 dark:bg-amber-900/10 border-amber-200/70 dark:border-amber-800/60'
-                            : 'bg-slate-50 dark:bg-slate-800/50 border-slate-100 dark:border-slate-700'
-                        }`}
-                      >
-                        <div className="flex items-center justify-between">
-                          <span className={`px-1.5 py-0.5 rounded-md text-[9px] font-bold uppercase tracking-wide ${
-                            isSupervisor
-                              ? 'bg-amber-100 dark:bg-amber-900/30 text-amber-800 dark:text-amber-300'
-                              : 'bg-blue-100 dark:bg-blue-900/30 text-blue-700 dark:text-blue-300'
-                          }`}>
-                            {isSupervisor ? 'Supervisor' : 'Branch Note'}
-                          </span>
-                          <span className="text-[10px] text-slate-400">
-                            {new Date(note.createdAt).toLocaleDateString([], { month: 'short', day: 'numeric' })}
-                          </span>
-                        </div>
-                        <p className="text-slate-700 dark:text-slate-300 leading-relaxed">
-                          "{note.content}"
-                        </p>
-                        <div className="text-[10px] text-slate-400">
-                          {note.authorName}{kpiOfNote ? ` · ${kpiOfNote.code}` : ''}
-                        </div>
-                      </div>
-                    );
-                  })}
-                </div>
-              )}
-            </div>
-
-          </div>
+      {/* Empty state */}
+      {records.length === 0 && (
+        <div className="bg-white dark:bg-slate-900 rounded-xl border border-dashed border-slate-300 dark:border-slate-700 p-6 text-center">
+          <CalendarDays className="w-7 h-7 mx-auto text-slate-300" />
+          <h3 className="mt-2 text-sm font-bold text-slate-700 dark:text-slate-200">No promises in this window</h3>
+          <p className="text-xs text-slate-400 mt-1">Create one from the <strong>Promise Plan</strong> page, or pick another date above.</p>
         </div>
       )}
 
-      {/* Revision Modal */}
-      {revisionKpiRecord && (
-        <RevisionModal
-          branchKpi={revisionKpiRecord}
-          onClose={() => setRevisionKpiRecord(null)}
-        />
+      {/* The precise numbers */}
+      {records.length > 0 && (
+        <>
+          <div className="grid grid-cols-2 gap-2">
+            <div className="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 p-3">
+              <p className="text-[9px] font-bold uppercase tracking-wide text-slate-400">Promised</p>
+              <p className="text-base sm:text-lg font-extrabold text-slate-900 dark:text-white mt-0.5 tabular-nums">{formatValue(totals.promised, records[0].kpi)}</p>
+              <p className="text-[9px] text-slate-400">{records.length} KPI{records.length !== 1 ? 's' : ''} · {wdays.length} working days</p>
+            </div>
+            <div className="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 p-3">
+              <p className="text-[9px] font-bold uppercase tracking-wide text-slate-400">Collected (CBS)</p>
+              <p className={`text-base sm:text-lg font-extrabold mt-0.5 tabular-nums ${
+                achievement - pacePct >= -5 ? 'text-emerald-600 dark:text-emerald-400' : achievement - pacePct >= -15 ? 'text-amber-600 dark:text-amber-400' : 'text-rose-500'
+              }`}>{formatValue(totals.collected, records[0].kpi)}</p>
+              <p className={`text-[9px] font-semibold ${
+                achievement - pacePct >= -5 ? 'text-emerald-600 dark:text-emerald-400' : achievement - pacePct >= -15 ? 'text-amber-600 dark:text-amber-400' : 'text-rose-500'
+              }`}>{achievement.toFixed(0)}% vs {pacePct.toFixed(0)}% pace</p>
+            </div>
+          </div>
+
+          {/* One card per promise — everything precise about it */}
+          <div className="space-y-2.5">
+            {records.map(r => {
+              const pct = r.achievementPct;
+              const variance = r.paceVariance;
+              const barColor = variance >= -5 ? 'bg-emerald-500' : variance >= -15 ? 'bg-amber-500' : 'bg-rose-500';
+              const textColor = variance >= -5 ? 'text-emerald-600 dark:text-emerald-400' : variance >= -15 ? 'text-amber-600 dark:text-amber-400' : 'text-rose-500';
+
+              return (
+                <div key={r.commitment.id} className="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 shadow-card p-3.5 space-y-2.5">
+                  <div className="flex items-center justify-between gap-2">
+                    <h4 className="text-xs font-bold text-slate-900 dark:text-white truncate">{r.kpi.name}</h4>
+                    <button
+                      onClick={() => setRevisionRecord(r)}
+                      disabled={planIsClosed}
+                      className="shrink-0 h-7 px-2 text-[10px] font-bold rounded-md bg-slate-50 dark:bg-slate-800 text-slate-500 hover:text-slate-800 dark:hover:text-slate-200 border border-slate-200/80 dark:border-slate-700 transition inline-flex items-center gap-1 cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
+                    >
+                      <Edit3 className="w-3 h-3" />Revise
+                    </button>
+                  </div>
+
+                  <div className="flex items-baseline justify-between gap-2">
+                    <span className="text-lg font-extrabold tabular-nums text-slate-900 dark:text-white">
+                      {formatValue(r.cumulativeActual, r.kpi)}
+                    </span>
+                    <span className="text-[10px] text-slate-400 tabular-nums">
+                      of {formatValue(r.commitment.committedValue, r.kpi)}
+                    </span>
+                    <span className={`text-sm font-extrabold tabular-nums ${textColor}`}>{pct.toFixed(0)}%</span>
+                  </div>
+
+                  {/* Progress vs pace marker */}
+                  <div className="relative h-2 bg-slate-100 dark:bg-slate-800 rounded-full">
+                    <div className={`absolute left-0 top-0 h-full rounded-full ${barColor}`} style={{ width: `${Math.min(100, pct)}%` }} />
+                    <div className="absolute top-[-3px] h-[14px] w-[2px] bg-slate-400 rounded" style={{ left: `${Math.min(100, r.expectedPacePct)}%` }} title={`Expected pace ${r.expectedPacePct.toFixed(0)}%`} />
+                  </div>
+
+                  {/* Daily split + actuals per working day */}
+                  <div className={`grid gap-1 pt-0.5 grid-cols-${Math.min(6, visibleDays.length)}`} style={{ gridTemplateColumns: `repeat(${Math.min(6, visibleDays.length)}, minmax(0, 1fr))` }}>
+                    {visibleDays.map(dIso => {
+                      const dayName = fromISODate(dIso).toLocaleDateString('en-US', { weekday: 'short' });
+                      const entry = r.dailyEntries[dayName as DayOfWeek];
+                      const val = entry?.dailyValue || 0;
+                      const targetDay = r.commitment.committedValue / wdays.length;
+                      const hit = val >= targetDay * 0.999;
+                      const partial = val > 0 && !hit;
+                      const future = dIso > today;
+                      return (
+                        <div key={dIso} className="text-center">
+                          <div className={`h-8 rounded-md flex items-center justify-center text-[8px] font-bold ${
+                            future ? 'bg-slate-50 dark:bg-slate-950 text-slate-300 dark:text-slate-700 border border-dashed border-slate-200 dark:border-slate-800'
+                            : hit ? 'bg-emerald-500 text-white'
+                            : partial ? 'bg-amber-400/90 text-white'
+                            : 'bg-slate-100 dark:bg-slate-800 text-slate-400'
+                          }`} title={`${dayName}: ${val.toLocaleString()} collected · target ${Math.round(targetDay).toLocaleString()}`}>
+                            {future ? '·' : val > 0 ? `${Math.round((val / targetDay) * 100)}%` : '0%'}
+                          </div>
+                          <span className="block text-[8px] text-slate-400 mt-0.5">{fromISODate(dIso).getDate()}</span>
+                        </div>
+                      );
+                    })}
+                  </div>
+
+                  <p className="text-[9px] text-slate-400">
+                    Daily target {formatValue(r.commitment.committedValue / wdays.length, r.kpi)} × {wdays.length} working days · Sundays excluded · figures from Admin CBS uploads
+                  </p>
+                </div>
+              );
+            })}
+          </div>
+
+          {/* Notes & follow-ups */}
+          <div className="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 shadow-card p-3.5 space-y-2.5">
+            <div className="flex items-center justify-between">
+              <h4 className="text-xs font-bold text-slate-900 dark:text-white flex items-center gap-1.5">
+                <MessageSquare className="w-3.5 h-3.5 text-slate-400" />
+                Notes & Follow-ups
+              </h4>
+              <span className="text-[9px] font-bold px-1.5 py-0.5 rounded-md bg-slate-50 dark:bg-slate-800 border border-slate-100 dark:border-slate-700 text-slate-500">
+                {branchNotes.length}
+              </span>
+            </div>
+
+            {branchNotes.length === 0 ? (
+              <div className="text-center py-4 text-[11px] text-slate-400 border border-dashed border-slate-200 dark:border-slate-700 rounded-lg">
+                No notes yet — your Area Manager and Regional Director post follow-ups here.
+              </div>
+            ) : (
+              <div className="space-y-2 max-h-64 overflow-y-auto pr-1">
+                {branchNotes.map(note => {
+                  const isSupervisor = note.noteType === 'SUPERVISOR_FOLLOW_UP' || note.noteType === 'EXECUTIVE_FLAG';
+                  return (
+                    <div key={note.id} className={`p-2.5 rounded-lg border text-[11px] space-y-1 ${
+                      isSupervisor
+                        ? 'bg-amber-50/70 dark:bg-amber-900/10 border-amber-200/70 dark:border-amber-800/60'
+                        : 'bg-slate-50 dark:bg-slate-800/50 border-slate-100 dark:border-slate-700'
+                    }`}>
+                      <div className="flex items-center justify-between">
+                        <span className={`px-1.5 py-0.5 rounded text-[8px] font-bold uppercase tracking-wide ${
+                          isSupervisor ? 'bg-amber-100 dark:bg-amber-900/30 text-amber-800 dark:text-amber-300' : 'bg-blue-100 dark:bg-blue-900/30 text-blue-700 dark:text-blue-300'
+                        }`}>
+                          {isSupervisor ? 'Follow-up' : 'Branch'}
+                        </span>
+                        <span className="text-[9px] text-slate-400">
+                          {new Date(note.createdAt).toLocaleDateString([], { month: 'short', day: 'numeric' })} · {note.authorName}
+                        </span>
+                      </div>
+                      <p className="text-slate-700 dark:text-slate-300 leading-relaxed">"{note.content}"</p>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+          </div>
+        </>
       )}
 
+      {/* Revision Modal */}
+      {revisionRecord && (
+        <RevisionModal branchKpi={revisionRecord} onClose={() => setRevisionRecord(null)} />
+      )}
     </div>
   );
 };
-
-function formatDayShort(iso: string): string {
-  return fromISODate(iso).toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
-}

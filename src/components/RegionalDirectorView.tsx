@@ -8,7 +8,8 @@ import {
   ChevronDown,
   MessageSquare,
   Users,
-  Phone
+  Phone,
+  CalendarRange
 } from 'lucide-react';
 import { PromiseInsights } from './PromiseInsights';
 import { WindowPickerCalendar } from './WindowPickerCalendar';
@@ -41,6 +42,7 @@ export const RegionalDirectorView: React.FC = () => {
   const [statusFilter, setStatusFilter] = useState<string>('ALL');
   const [kpiFilterId, setKpiFilterId] = useState<number>(1);
   const [newSupervisorNoteText, setNewSupervisorNoteText] = useState<string>('');
+  const [pickerOpen, setPickerOpen] = useState(false);
 
   const activeKpiDef = useMemo(() => {
     return kpis.find(k => k.id === kpiFilterId && k.isActive)
@@ -189,43 +191,54 @@ export const RegionalDirectorView: React.FC = () => {
   return (
     <div className="space-y-5 w-full pb-16 lg:pb-8">
 
-      {/* Reporting window selector — drives every chart on this page */}
-      <WindowPickerCalendar
-        anchorDate={promiseAnchorDate}
-        windowType={promiseWindowType}
-        onPick={setPromiseAnchorDate}
-        onToggleWindow={setPromiseWindowType}
-      />
-
-      {/* Live promise analytics for the region (weekly / monthly) */}
-      <PromiseInsights />
-
-      {/* Welcome header */}
-      <div className="flex flex-col md:flex-row md:items-center justify-between gap-3 pt-1">
-        <div>
-          <h2 className="text-xl sm:text-2xl font-extrabold tracking-tight text-slate-900 dark:text-white">
+      {/* Compact welcome */}
+      <div className="flex items-center justify-between gap-2 pt-0.5">
+        <div className="min-w-0">
+          <h2 className="text-sm sm:text-base font-extrabold tracking-tight text-slate-900 dark:text-white truncate">
             Welcome, {firstName}
           </h2>
-          <p className="text-xs sm:text-sm text-slate-500 dark:text-slate-400 mt-1">
-            Southern Region at a glance — every branch's promises vs real CBS collections, aggregated across all areas.
+          <p className="text-[10px] text-slate-400 mt-0.5 truncate">
+            Southern Region · all branches' promises vs CBS collections
           </p>
         </div>
+        <button
+          onClick={() => setPickerOpen(v => !v)}
+          className={`shrink-0 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-[11px] font-bold border transition cursor-pointer ${
+            pickerOpen ? 'bg-blue-600 text-white border-blue-600' : 'bg-white dark:bg-slate-900 text-slate-500 hover:text-slate-800 dark:hover:text-slate-200 border-slate-200/80 dark:border-slate-700'
+          }`}
+        >
+          <CalendarRange className="w-3.5 h-3.5" />
+          {promiseAnchorDate}
+        </button>
+      </div>
 
-        <label className="flex items-center gap-2 h-10 pl-3 pr-1.5 bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-700 rounded-lg text-xs shadow-card cursor-pointer hover:border-slate-300 dark:hover:border-slate-600 transition w-fit max-w-full">
-          <span className="text-slate-400 font-medium">KPI</span>
-          <select
-            id="regional-kpi-select"
-            value={kpiFilterId}
-            onChange={(e) => setKpiFilterId(parseInt(e.target.value, 10))}
-            className="bg-transparent text-slate-900 dark:text-slate-100 font-semibold focus:outline-none cursor-pointer pr-0.5"
+      {pickerOpen && (
+        <WindowPickerCalendar
+          anchorDate={promiseAnchorDate}
+          windowType={promiseWindowType}
+          onPick={(d) => { setPromiseAnchorDate(d); setPickerOpen(false); }}
+          onToggleWindow={setPromiseWindowType}
+        />
+      )}
+
+      {/* Live promise analytics for the region */}
+      <PromiseInsights />
+
+      {/* KPI selector as buttons (only admin-activated KPIs) */}
+      <div className="flex flex-wrap items-center gap-1.5">
+        {kpis.filter(k => k.isActive).map(k => (
+          <button
+            key={k.id}
+            onClick={() => setKpiFilterId(k.id)}
+            className={`px-3 py-1.5 rounded-lg text-[11px] font-bold border transition cursor-pointer ${
+              activeKpiDef.id === k.id
+                ? 'bg-slate-900 dark:bg-blue-600 text-white border-slate-900 dark:border-blue-600 shadow-sm'
+                : 'bg-white dark:bg-slate-900 text-slate-500 hover:text-slate-800 dark:hover:text-slate-200 border-slate-200/80 dark:border-slate-700'
+            }`}
           >
-            {kpis.filter(k => k.isActive).map(k => (
-              <option key={k.id} value={k.id}>
-                {k.name} ({k.unit})
-              </option>
-            ))}
-          </select>
-        </label>
+            {k.name.replace(' Interest-Free Banking (IFB)', 'IFB')}
+          </button>
+        ))}
       </div>
 
       {/* KPI stat cards */}
