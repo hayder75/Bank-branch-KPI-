@@ -14,7 +14,7 @@ import {
 import { PromiseInsights } from './PromiseInsights';
 import { WindowPickerCalendar } from './WindowPickerCalendar';
 import { useApp } from '../context/AppContext';
-import { formatValue, getStatusBadgeInfo } from '../utils/calculations';
+import { formatValue, formatCompactNumber, getStatusBadgeInfo } from '../utils/calculations';
 import { DailyPaceChart } from './DailyPaceChart';
 import { MiniSparkline } from './MiniSparkline';
 
@@ -373,18 +373,17 @@ export const RegionalDirectorView: React.FC = () => {
               </div>
             </div>
 
-            {/* Table */}
-            <div className="overflow-x-auto -mx-1">
-              <table className="w-full text-left text-xs">
-                <thead>
-                  <tr className="bg-slate-50/80 dark:bg-slate-800/60 text-[10px] uppercase tracking-wider font-bold text-slate-400 rounded-lg">
-                    <th className="py-2.5 px-3 first:rounded-l-md">Branch</th>
-                    <th className="py-2.5 px-3 text-right">Target</th>
-                    <th className="py-2.5 px-3 text-right">Actual</th>
-                    <th className="py-2.5 px-3 text-right">%</th>
-                    <th className="py-2.5 px-3 text-right last:rounded-r-md">Status</th>
-                  </tr>
-                </thead>
+            {/* Table — fits phone screens, no side-scroll */}
+            <table className="w-full text-left text-[11px]">
+              <thead>
+                <tr className="bg-slate-50/80 dark:bg-slate-800/60 text-[9px] uppercase tracking-wider font-bold text-slate-400 rounded-lg">
+                  <th className="py-2 px-2 first:rounded-l-md">Branch</th>
+                  <th className="py-2 px-2 text-right">Target</th>
+                  <th className="py-2 px-2 text-right">Actual</th>
+                  <th className="py-2 px-1.5 text-right">%</th>
+                  <th className="py-2 px-1.5 text-right last:rounded-r-md">Status</th>
+                </tr>
+              </thead>
                 <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
                   {filteredBranchRecords.slice(0, 30).map((record) => {
                     const isSelected = selectedDrillDownBranchId === record.branch.id;
@@ -400,40 +399,39 @@ export const RegionalDirectorView: React.FC = () => {
                             : 'hover:bg-slate-50/70 dark:hover:bg-slate-800/40'
                         }`}
                       >
-                        <td className="py-2.5 px-3">
-                          <div className="font-bold text-slate-900 dark:text-white">
+                        <td className="py-2 px-2 min-w-0">
+                          <div className="font-bold text-slate-900 dark:text-white truncate max-w-[110px] sm:max-w-none">
                             {record.branch.name}
                           </div>
-                          <div className="text-[10px] text-slate-400 mt-0.5">
-                            {record.branch.code} · {record.branch.managerName}
+                          <div className="text-[9px] text-slate-400 mt-0.5 truncate max-w-[110px] sm:max-w-none">
+                            {record.branch.code || 'no code'}<span className="hidden sm:inline"> · {record.branch.managerName}</span>
                           </div>
                         </td>
 
-                        <td className="py-2.5 px-3 text-right text-slate-500 dark:text-slate-400 tabular-nums">
-                          {formatValue(record.commitment.committedValue, record.kpi)}
+                        <td className="py-2 px-2 text-right text-slate-500 dark:text-slate-400 tabular-nums whitespace-nowrap">
+                          {formatCompactNumber(record.commitment.committedValue)}
                         </td>
 
-                        <td className="py-2.5 px-3 text-right font-bold text-slate-900 dark:text-white tabular-nums">
-                          {formatValue(record.cumulativeActual, record.kpi)}
+                        <td className="py-2 px-2 text-right font-bold text-slate-900 dark:text-white tabular-nums whitespace-nowrap">
+                          {formatCompactNumber(record.cumulativeActual)}
                         </td>
 
-                        <td className="py-2.5 px-3 text-right font-bold tabular-nums">
+                        <td className="py-2 px-1.5 text-right font-bold tabular-nums">
                           <span className={record.achievementPct >= 100 ? 'text-emerald-600 dark:text-emerald-400' : record.achievementPct >= 80 ? 'text-slate-900 dark:text-white' : 'text-amber-600 dark:text-amber-400'}>
                             {record.achievementPct.toFixed(0)}%
                           </span>
                         </td>
 
-                        <td className="py-2.5 px-3 text-right">
-                          <span className={`px-2 py-0.5 rounded-md text-[10px] font-bold border inline-block ${statusBadge.badgeClass}`}>
+                        <td className="py-2 px-1.5 text-right">
+                          <span className={`px-1.5 py-0.5 rounded-md text-[8px] font-bold border inline-block whitespace-nowrap ${statusBadge.badgeClass}`}>
                             {statusBadge.label}
                           </span>
                         </td>
                       </tr>
                     );
                   })}
-                </tbody>
-              </table>
-            </div>
+              </tbody>
+            </table>
 
           </div>
         </div>

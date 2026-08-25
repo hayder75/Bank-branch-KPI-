@@ -99,13 +99,27 @@ export const BranchManagerView: React.FC = () => {
             Your promises vs CBS collections · {winRange.startDate} → {winRange.endDate}
           </p>
         </div>
-        <span className={`shrink-0 px-2 py-1 rounded-lg text-[10px] font-bold border ${
-          planIsClosed
-            ? 'bg-slate-100 text-slate-500 border-slate-200 dark:bg-slate-900 dark:text-slate-400 dark:border-slate-800'
-            : 'bg-emerald-50 text-emerald-700 border-emerald-200 dark:bg-emerald-950/40 dark:text-emerald-300 dark:border-emerald-800'
-        }`}>
-          {planIsClosed ? 'Closed' : 'Open'} · {daysLeft > 0 ? `${daysLeft} working day${daysLeft !== 1 ? 's' : ''} left` : 'window ended'}
-        </span>
+        <div className="flex items-center gap-2 shrink-0">
+          {/* Branch picker — superiors can inspect any branch; BM sees their own */}
+          {currentUser.role !== 'BRANCH_MANAGER' && (
+            <select
+              value={currentBranch.id}
+              onChange={(e) => setSelectedDrillDownBranchId(parseInt(e.target.value, 10))}
+              className="max-w-[150px] sm:max-w-[220px] bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-700 rounded-lg px-2 py-1.5 text-[11px] font-semibold focus:outline-none cursor-pointer truncate"
+            >
+              {branches.map(b => (
+                <option key={b.id} value={b.id}>{b.name}{b.code ? ` (${b.code})` : ''}</option>
+              ))}
+            </select>
+          )}
+          <span className={`shrink-0 px-2 py-1 rounded-lg text-[10px] font-bold border ${
+            planIsClosed
+              ? 'bg-slate-100 text-slate-500 border-slate-200 dark:bg-slate-900 dark:text-slate-400 dark:border-slate-800'
+              : 'bg-emerald-50 text-emerald-700 border-emerald-200 dark:bg-emerald-950/40 dark:text-emerald-300 dark:border-emerald-800'
+          }`}>
+            {planIsClosed ? 'Closed' : 'Open'} · {daysLeft > 0 ? `${daysLeft}d left` : 'ended'}
+          </span>
+        </div>
       </div>
 
       {/* Window picker — click a date to change what you see */}
