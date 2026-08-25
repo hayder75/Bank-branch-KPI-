@@ -10,6 +10,7 @@ import {
   Users,
   Phone
 } from 'lucide-react';
+import { PromiseInsights } from './PromiseInsights';
 import { useApp } from '../context/AppContext';
 import { formatValue, getStatusBadgeInfo } from '../utils/calculations';
 import { DailyPaceChart } from './DailyPaceChart';
@@ -182,6 +183,9 @@ export const RegionalDirectorView: React.FC = () => {
 
   return (
     <div className="space-y-5 w-full pb-16 lg:pb-8">
+
+      {/* Live promise analytics for the region (weekly / monthly) */}
+      <PromiseInsights />
 
       {/* Welcome header */}
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-3 pt-1">

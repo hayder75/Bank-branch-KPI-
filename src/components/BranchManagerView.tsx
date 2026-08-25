@@ -7,6 +7,7 @@ import {
   FileCheck,
   Wallet
 } from 'lucide-react';
+import { PromiseInsights } from './PromiseInsights';
 import { useApp } from '../context/AppContext';
 import { DayOfWeek } from '../types';
 import { formatValue, getStatusBadgeInfo } from '../utils/calculations';
@@ -98,6 +99,9 @@ export const BranchManagerView: React.FC = () => {
 
   return (
     <div className="space-y-5 w-full pb-16 lg:pb-8">
+
+      {/* Promise performance dashboard (live: promises + CBS actuals) */}
+      <PromiseInsights fixedBranchId={currentBranch.id} />
 
       {/* Welcome / branch header */}
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-3 pt-1">
