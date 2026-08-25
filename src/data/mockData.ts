@@ -448,7 +448,12 @@ export function generateInitialCommitmentsAndProgress(): {
 export const INITIAL_AUDIT_LOGS: AuditLog[] = [];
 
 // ============================================================
-// PROMISE PLAN + CBS ACTUALS SEED DATA (deterministic demo)
+// PROMISE PLAN + CBS ACTUALS STARTER DATA
+// Only the demo branch keeps data: its two weekly promise plans
+// (Conventional Deposit + IFB Deposit) plus 3 days of CBS actuals
+// where some days were filled and some were missed.
+// Every other branch starts at zero — branches stay registered
+// for future onboarding.
 // ============================================================
 
 export function generateInitialPromiseData(): {
@@ -456,109 +461,88 @@ export function generateInitialPromiseData(): {
   cbsActuals: CbsDailyActual[];
   cbsUploads: CbsUploadBatch[];
 } {
-  /* SAMPLE DATA DISABLED
   const promisePlans: PromisePlan[] = [];
   const cbsActuals: CbsDailyActual[] = [];
   const cbsUploads: CbsUploadBatch[] = [];
 
   const today = todayISO();
-  const anchor = addDays(today, -1); // seed around "yesterday" so some plans are open, some closed
+  // The branch we are working with (assigned to the first Branch Manager persona)
+  const demoBranch = INITIAL_BRANCHES.find(b => b.id === INITIAL_USERS.find(u => u.role === 'BRANCH_MANAGER')?.assignedBranchId) || INITIAL_BRANCHES[51];
+
+  // Current week window (Mon -> Sat, Sundays excluded)
+  const range = resolvePeriodRange(today, 'WEEKLY');
+  const wdays = workingDaysBetween(range.startDate, range.endDate);
+  if (wdays.length === 0) return { promisePlans, cbsActuals, cbsUploads };
+
   let planId = 1;
   let actualId = 1;
+  let batchId = 1;
 
-  const tierMonthlyBase: Record<Branch['tier'], { conv: number; ifb: number }> = {
-    'Grade 1': { conv: 24_000_000, ifb: 9_000_000 },
-    'Grade 2': { conv: 14_000_000, ifb: 5_500_000 },
-    'Grade 3': { conv: 8_000_000, ifb: 3_200_000 },
-    'Grade 4': { conv: 6_000_000, ifb: 2_400_000 },
-    'Special': { conv: 30_000_000, ifb: 12_000_000 },
+  // Two weekly promises for the demo branch, matching what was submitted in the app:
+  //   CONV_DEP: 20,000,000  -> 3,333,000 x 6 working days
+  //   IFB_DEP :  1,000,000  ->   167,000 x 6 working days
+  const plansSpec = [
+    { kpiId: 1, total: 20_000_000 },
+    { kpiId: 2, total: 1_000_000 },
+  ];
+
+  plansSpec.forEach(({ kpiId, total }) => {
+    const dailyTarget = roundMoney(total / wdays.length);
+    promisePlans.push({
+      id: planId++,
+      branchId: demoBranch.id,
+      kpiId,
+      periodType: 'WEEKLY',
+      startDate: range.startDate,
+      endDate: range.endDate,
+      totalPromised: total,
+      workingDayCount: wdays.length,
+      dailyTarget,
+      status: 'Open',
+      submittedByUserId: demoBranch.managerUserId,
+      submittedByName: demoBranch.managerName,
+      createdAt: `${range.startDate}T08:30:00.000Z`,
+    });
+  });
+
+  // CBS daily figures for the elapsed working days ONLY for the demo branch.
+  // Pattern: some days filled, some days partially filled, some days missed.
+  // key: [dayOffsetFromWeekStart][kpiId] -> multiplier of the daily target (null = no CBS figure that day)
+  const fillPattern: Record<string, Record<number, number | null>> = {
+    [wdays[0]]: { 1: 1.05, 2: 1.02 },   // Mon: both filled (~on target)
+    [wdays[1]]: { 1: 0.63, 2: null },   // Tue: conventional under target, IFB missed
+    [wdays[2]]: { 1: null, 2: 0.9 },    // Wed (today): conventional not yet in CBS, IFB filled
   };
 
-  // CBS upload batches for the last 6 working days
-  let batchId = 1;
-  for (let back = 1; back <= 8; back++) {
-    const d = addDays(today, -back);
-    if (d < `${today.slice(0, 4)}-08-01`) break;
-    if (d.endsWith('-Sun') || new Date(d + 'T12:00:00').getDay() === 0) continue;
+  wdays.filter(d => d <= today).forEach((day) => {
+    const dayPattern = fillPattern[day];
+    if (!dayPattern) return;
+    (Object.entries(dayPattern) as [string, number | null][]).forEach(([kidStr, mult]) => {
+      const kpiId = Number(kidStr);
+      const plan = promisePlans.find(p => p.kpiId === kpiId)!;
+      if (mult === null || mult <= 0) return; // day not reported for this KPI
+      cbsActuals.push({
+        id: actualId++,
+        date: day,
+        branchId: demoBranch.id,
+        kpiId,
+        amount: roundMoney(plan.dailyTarget * mult),
+        uploadId: batchId,
+      });
+    });
+    // One admin upload batch per business day
     cbsUploads.push({
-      id: batchId,
-      fileName: `CBS_Deposit_Export_${d}.xlsx`,
-      businessDate: d,
+      id: batchId++,
+      fileName: `CBS_Deposit_Export_${day}.xlsx`,
+      businessDate: day,
       uploadedByUserId: 1,
       uploadedByName: 'Solomon Bekele',
-      uploadedAt: `${d}T18:10:00.000Z`,
-      rowsTotal: ORG_BRANCHES.length,
-      rowsAccepted: ORG_BRANCHES.length,
+      uploadedAt: `${day}T18:10:00.000Z`,
+      rowsTotal: 1,
+      rowsAccepted: cbsActuals.filter(a => a.date === day).length,
       rowsRejected: 0,
-    });
-    batchId++;
-  }
-
-  INITIAL_BRANCHES.forEach((branch) => {
-    const base = tierMonthlyBase[branch.tier] || tierMonthlyBase['Grade 3'];
-    // Deterministic per-branch behavior factor: most near pace, some behind/ahead
-    const perfFactor = 0.72 + (((branch.id * 37) % 61) / 100); // 0.72 .. 1.32
-
-    // MONTHLY plan anchored this month + WEEKLY plans for this week and LAST week (now Closed)
-    const seeds: { periodType: PromisePeriodType; anchor: string }[] = [
-      { periodType: 'MONTHLY', anchor },
-      { periodType: 'WEEKLY', anchor },
-      { periodType: 'WEEKLY', anchor: addDays(anchor, -7) }, // previous week -> Closed
-    ];
-
-    seeds.forEach(({ periodType, anchor: seedAnchor }) => {
-      ([
-        { kpiId: 1, total: base.conv },
-        { kpiId: 2, total: base.ifb },
-      ]).forEach(({ kpiId, total }) => {
-        const range = resolvePeriodRange(seedAnchor, periodType);
-        const wdays = workingDaysBetween(range.startDate, range.endDate);
-        const variance = 0.9 + ((branch.id * 13 + kpiId * 7) % 21) / 100; // 0.90..1.10
-        const totalPromised = periodType === 'MONTHLY'
-          ? roundMoney(total * variance)
-          : roundMoney((total / 4.3) * variance);
-        const dailyTarget = Math.round(totalPromised / wdays.length);
-
-        promisePlans.push({
-          id: planId++,
-          branchId: branch.id,
-          kpiId,
-          periodType,
-          startDate: range.startDate,
-          endDate: range.endDate,
-          totalPromised,
-          workingDayCount: wdays.length,
-          dailyTarget,
-          status: today > range.endDate ? 'Closed' : 'Open',
-          submittedByUserId: branch.managerUserId,
-          submittedByName: branch.managerName,
-          createdAt: `${range.startDate}T08:30:00.000Z`,
-        });
-
-        // Seed CBS actuals only inside the CURRENT month window (keeps volume sane)
-        if (range.startDate >= `${today.slice(0, 4)}-${today.slice(5, 7)}-01`) {
-          wdays.forEach((day, di) => {
-            if (day > today) return;
-            const dayNoise = 0.75 + ((branch.id * 29 + di * 17 + kpiId * 11) % 55) / 100; // 0.75..1.29
-            const amount = kpiId === 1
-              ? roundMoney(dailyTarget * perfFactor * dayNoise)
-              : roundMoney(dailyTarget * perfFactor * dayNoise);
-            if (amount <= 0) return;
-            cbsActuals.push({
-              id: actualId++,
-              date: day,
-              branchId: branch.id,
-              kpiId,
-              amount,
-              uploadId: 1 + (di % Math.max(1, batchId - 1)),
-            });
-          });
-        }
-      });
     });
   });
 
   return { promisePlans, cbsActuals, cbsUploads };
-  END OF SAMPLE DATA DISABLED */
-  return { promisePlans: [], cbsActuals: [], cbsUploads: [] };
 }
