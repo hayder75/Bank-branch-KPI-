@@ -1,0 +1,339 @@
+import React, { useState } from 'react';
+import {
+  Activity,
+  Smartphone,
+  Users,
+  FileSpreadsheet,
+  Sliders,
+  Shield,
+  Calendar,
+  LogOut,
+  Layers,
+  ChevronLeft,
+  ChevronRight,
+  X,
+  RotateCcw,
+  ChevronDown
+} from 'lucide-react';
+import { useApp } from '../context/AppContext';
+import { getRoleConfig, isTabAllowed } from '../utils/rolePermissions';
+import { RoleInfoModal } from './RoleInfoModal';
+
+interface SidebarProps {
+  isMobileOpen: boolean;
+  setIsMobileOpen: (open: boolean) => void;
+}
+
+interface NavItem {
+  id: string;
+  label: string;
+  icon: React.ElementType;
+  allowed: boolean;
+}
+
+export const Sidebar: React.FC<SidebarProps> = ({ isMobileOpen, setIsMobileOpen }) => {
+  const {
+    currentUser,
+    activeTab,
+    setActiveTab,
+    periods,
+    selectedPeriodId,
+    setSelectedPeriodId,
+    resetDemoData,
+    logout
+  } = useApp();
+
+  const [isCollapsed, setIsCollapsed] = useState(false);
+  const [isRoleModalOpen, setIsRoleModalOpen] = useState(false);
+
+  const currentRoleConfig = getRoleConfig(currentUser.role);
+  const isSystemAdmin = currentUser.role === 'ADMIN' || currentUser.role === 'SUPER_ADMIN';
+
+  const handleTabClick = (tabKey: string) => {
+    setActiveTab(tabKey);
+    setIsMobileOpen(false);
+  };
+
+  const mainMenu: NavItem[] = [
+    {
+      id: 'dashboard',
+      label: 'Dashboard',
+      icon: Activity,
+      allowed: isTabAllowed(currentUser.role, 'dashboard')
+    },
+    {
+      id: 'branch-portal',
+      label: currentUser.role === 'BRANCH_STAFF' ? 'Daily Entry' : 'Branch Operations',
+      icon: Smartphone,
+      allowed: isTabAllowed(currentUser.role, 'branch-portal')
+    },
+    {
+      id: 'supervisor-portal',
+      label: currentUser.role === 'AREA_CLUSTER' || currentUser.role === 'CLUSTER_OFFICER'
+        ? 'Cluster Oversight'
+        : 'Supervision',
+      icon: Users,
+      allowed: isTabAllowed(currentUser.role, 'supervisor-portal')
+    },
+  ].filter(i => i.allowed);
+
+  const systemMenu: NavItem[] = [
+    {
+      id: 'reports',
+      label: 'Reports',
+      icon: FileSpreadsheet,
+      allowed: isTabAllowed(currentUser.role, 'reports')
+    },
+    {
+      id: 'admin-panel',
+      label: 'Administration',
+      icon: Sliders,
+      allowed: isTabAllowed(currentUser.role, 'admin-panel')
+    },
+    {
+      id: 'audit-trail',
+      label: 'Audit Log',
+      icon: Shield,
+      allowed: isTabAllowed(currentUser.role, 'audit-trail')
+    },
+  ].filter(i => i.allowed);
+
+  const initials = currentUser.fullName
+    .split(' ')
+    .map(n => n.charAt(0))
+    .slice(0, 2)
+    .join('')
+    .toUpperCase();
+
+  const renderNavItem = (item: NavItem) => {
+    const Icon = item.icon;
+    const isActive = activeTab === item.id;
+    return (
+      <button
+        key={item.id}
+        id={`sidebar-nav-${item.id}`}
+        onClick={() => handleTabClick(item.id)}
+        className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm transition cursor-pointer text-left ${
+          isActive
+            ? 'bg-white text-slate-900 font-semibold border border-slate-200 shadow-card'
+            : 'text-slate-500 hover:text-slate-900 hover:bg-slate-100/70 border border-transparent'
+        }`}
+        title={item.label}
+      >
+        <Icon className={`w-[18px] h-[18px] shrink-0 ${isActive ? 'text-slate-900' : 'text-slate-400'}`} />
+        {!isCollapsed && <span className="truncate">{item.label}</span>}
+      </button>
+    );
+  };
+
+  const sidebarContent = (
+    <div className="flex flex-col h-full bg-white border-r border-slate-200/70 select-none">
+
+      {/* Brand */}
+      <div className="h-16 px-4 flex items-center justify-between shrink-0">
+        <div className="flex items-center gap-2.5 overflow-hidden">
+          <div className={`w-9 h-9 rounded-lg bg-slate-900 flex items-center justify-center shrink-0 ${isCollapsed ? 'mx-auto' : ''}`}>
+            <Activity className="w-[18px] h-[18px] text-white" />
+          </div>
+          {!isCollapsed && (
+            <div className="overflow-hidden min-w-0 leading-tight">
+              <h2 className="text-[15px] font-extrabold text-slate-900 tracking-tight truncate">
+                Bank KPI
+              </h2>
+              <p className="text-[10px] text-slate-400 font-medium truncate mt-0.5">
+                Southern Region Office
+              </p>
+            </div>
+          )}
+        </div>
+
+        {!isCollapsed && (
+          <button
+            onClick={() => setIsCollapsed(!isCollapsed)}
+            className="hidden lg:flex p-1.5 rounded-md text-slate-400 hover:text-slate-700 hover:bg-slate-100 transition cursor-pointer"
+            title={isCollapsed ? 'Expand sidebar' : 'Collapse sidebar'}
+          >
+            <ChevronLeft className="w-4 h-4" />
+          </button>
+        )}
+        <button
+          onClick={() => setIsMobileOpen(false)}
+          className="lg:hidden p-1.5 rounded-md text-slate-400 hover:text-slate-700 hover:bg-slate-100 transition cursor-pointer"
+          aria-label="Close navigation"
+        >
+          <X className="w-[18px] h-[18px]" />
+        </button>
+      </div>
+
+      {isCollapsed && (
+        <div className="px-2 pb-2 flex justify-center">
+          <button
+            onClick={() => setIsCollapsed(false)}
+            className="p-1.5 rounded-md text-slate-400 hover:text-slate-700 hover:bg-slate-100 transition cursor-pointer"
+            title="Expand sidebar"
+          >
+            <ChevronRight className="w-4 h-4" />
+          </button>
+        </div>
+      )}
+
+      {/* Reporting period */}
+      <div className={`pb-3 shrink-0 ${isCollapsed ? 'px-2 flex justify-center' : 'px-3'}`}>
+        {!isCollapsed ? (
+          <div className="relative">
+            <select
+              id="sidebar-period-select"
+              value={selectedPeriodId}
+              onChange={(e) => setSelectedPeriodId(parseInt(e.target.value, 10))}
+              className="w-full bg-slate-50 border border-slate-200/80 rounded-lg px-3 py-2 text-xs font-semibold text-slate-700 focus:outline-none focus:border-slate-400 cursor-pointer appearance-none pr-8 hover:bg-slate-100/70 transition"
+            >
+              {periods.map(p => (
+                <option key={p.id} value={p.id}>
+                  {p.label} ({p.status})
+                </option>
+              ))}
+            </select>
+            <ChevronDown className="w-3.5 h-3.5 text-slate-400 absolute right-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+          </div>
+        ) : (
+          <div
+            className="w-9 h-9 rounded-lg bg-slate-50 border border-slate-200/80 flex items-center justify-center text-slate-400 cursor-pointer hover:bg-slate-100 transition"
+            title="Reporting period"
+            onClick={() => setIsCollapsed(false)}
+          >
+            <Calendar className="w-4 h-4" />
+          </div>
+        )}
+      </div>
+
+      {/* Navigation */}
+      <nav className="flex-1 overflow-y-auto px-3 pb-4">
+        {!isCollapsed && (
+          <div className="px-3 pt-1 pb-2 text-[10px] font-bold tracking-[0.12em] text-slate-400 uppercase">
+            Main Menu
+          </div>
+        )}
+        <div className="space-y-1">
+          {mainMenu.map(renderNavItem)}
+        </div>
+
+        {!isCollapsed && (
+          <div className="px-3 pt-5 pb-2 text-[10px] font-bold tracking-[0.12em] text-slate-400 uppercase">
+            System
+          </div>
+        )}
+        {isCollapsed && <div className="border-t border-slate-100 my-3 mx-2" />}
+        <div className="space-y-1">
+          {systemMenu.map(renderNavItem)}
+        </div>
+
+        {/* Admin-only tools */}
+        {isSystemAdmin && (
+          <>
+            {!isCollapsed && (
+              <div className="px-3 pt-5 pb-2 text-[10px] font-bold tracking-[0.12em] text-slate-400 uppercase">
+                Settings
+              </div>
+            )}
+            {isCollapsed && <div className="border-t border-slate-100 my-3 mx-2" />}
+            <div className="space-y-1">
+              <button
+                id="sidebar-role-matrix-btn"
+                onClick={() => setIsRoleModalOpen(true)}
+                className="w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm text-slate-500 hover:text-slate-900 hover:bg-slate-100/70 border border-transparent transition cursor-pointer"
+                title="Role Permissions Matrix (Admin only)"
+              >
+                <Layers className="w-[18px] h-[18px] text-slate-400 shrink-0" />
+                {!isCollapsed && <span className="truncate">Role Matrix</span>}
+              </button>
+
+              <button
+                id="sidebar-reset-demo-btn"
+                onClick={resetDemoData}
+                className="w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm text-slate-500 hover:text-rose-600 hover:bg-rose-50 border border-transparent transition cursor-pointer"
+                title="Reset sample data (Admin only)"
+              >
+                <RotateCcw className="w-[18px] h-[18px] text-slate-400 shrink-0" />
+                {!isCollapsed && <span className="truncate">Reset Sample Data</span>}
+              </button>
+            </div>
+          </>
+        )}
+      </nav>
+
+      {/* User card */}
+      <div className={`p-3 border-t border-slate-100 shrink-0 ${isCollapsed ? 'flex flex-col items-center gap-2' : ''}`}>
+        {!isCollapsed ? (
+          <div className="flex items-center gap-2.5 bg-slate-50 rounded-xl p-2.5 border border-slate-100">
+            <span className="w-9 h-9 rounded-lg bg-slate-900 flex items-center justify-center text-white text-[11px] font-bold tracking-wide shrink-0">
+              {initials}
+            </span>
+            <div className="flex-1 min-w-0 leading-tight">
+              <div className="font-bold text-slate-900 text-xs truncate">
+                {currentUser.fullName}
+              </div>
+              <div className="text-[10px] text-slate-400 truncate mt-0.5" title={currentRoleConfig.title}>
+                {currentRoleConfig.title}
+              </div>
+            </div>
+            <button
+              id="sidebar-logout-btn"
+              onClick={logout}
+              className="p-1.5 rounded-md text-slate-400 hover:text-rose-600 hover:bg-white transition cursor-pointer shrink-0"
+              title="Sign Out / Switch Account"
+            >
+              <LogOut className="w-4 h-4" />
+            </button>
+          </div>
+        ) : (
+          <>
+            <div
+              className="w-9 h-9 rounded-lg bg-slate-900 flex items-center justify-center text-white text-[11px] font-bold cursor-pointer"
+              title={`${currentUser.fullName} (${currentRoleConfig.title})`}
+            >
+              {currentUser.fullName.charAt(0)}
+            </div>
+            <button
+              onClick={logout}
+              className="p-1.5 rounded-md text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition cursor-pointer"
+              title="Sign Out"
+            >
+              <LogOut className="w-4 h-4" />
+            </button>
+          </>
+        )}
+      </div>
+
+      <RoleInfoModal
+        isOpen={isRoleModalOpen}
+        onClose={() => setIsRoleModalOpen(false)}
+      />
+    </div>
+  );
+
+  return (
+    <>
+      {/* Desktop Persistent Sidebar */}
+      <aside
+        className={`hidden lg:flex flex-col flex-shrink-0 transition-all duration-200 h-screen sticky top-0 z-30 ${
+          isCollapsed ? 'w-[72px]' : 'w-64'
+        }`}
+      >
+        {sidebarContent}
+      </aside>
+
+      {/* Mobile Drawer Overlay */}
+      {isMobileOpen && (
+        <div className="fixed inset-0 z-50 lg:hidden flex">
+          <div
+            className="fixed inset-0 bg-slate-900/40 backdrop-blur-xs transition-opacity"
+            onClick={() => setIsMobileOpen(false)}
+          />
+          <div className="relative flex-1 flex flex-col max-w-[280px] w-full shadow-xl animate-in slide-in-from-left duration-200">
+            {sidebarContent}
+          </div>
+        </div>
+      )}
+    </>
+  );
+};

@@ -1,0 +1,6 @@
+{
+  "name": "Branch KPI Performance Monitor",
+  "description": "Enterprise KPI commitment tracking and daily performance monitoring system for banking branches, clusters, areas, and regional management.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

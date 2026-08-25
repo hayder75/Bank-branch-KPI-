@@ -1,0 +1,302 @@
+@import url('https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap');
+@import "tailwindcss";
+
+/* Class-based dark mode: .dark on <html> */
+@custom-variant dark (&:where(.dark, .dark *));
+
+/* ── Design tokens — light, soft, commercial (Modulix-style) ─────────── */
+@theme {
+  --font-sans: 'Plus Jakarta Sans', 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+
+  /* Soft, friendly corner radii */
+  --radius-xs: 4px;
+  --radius-sm: 6px;
+  --radius-md: 8px;
+  --radius-lg: 10px;
+  --radius-xl: 14px;
+  --radius-2xl: 16px;
+  --radius-3xl: 20px;
+
+  /* Signature card shadow: barely-there elevation */
+  --shadow-card: 0 1px 2px 0 rgb(16 24 40 / 0.04);
+}
+
+@layer base {
+  :root {
+    font-family: 'Plus Jakarta Sans', 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    text-rendering: optimizeLegibility;
+  }
+
+  body {
+    font-family: 'Plus Jakarta Sans', 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+    color: #101828;
+    background-color: #f7f8fa;
+    line-height: 1.5;
+  }
+
+  html.dark {
+    color-scheme: dark;
+    /* Neutral dark surfaces: remap slate (blue-tinted) to zinc (true gray) */
+    --color-slate-300: #d4d4d8;
+    --color-slate-400: #a1a1aa;
+    --color-slate-500: #71717a;
+    --color-slate-600: #52525b;
+    --color-slate-700: #3f3f46;
+    --color-slate-800: #27272a;
+    --color-slate-900: #18181b;
+    --color-slate-950: #09090b;
+  }
+
+  html.dark body {
+    color: #e4e4e7;
+    background-color: #09090b;
+  }
+
+  ::selection {
+    background: rgba(59, 130, 246, 0.18);
+  }
+
+  /* Headings Hierarchy */
+  h1 {
+    font-weight: 700;
+    letter-spacing: -0.025em;
+    line-height: 1.25;
+  }
+
+  h2 {
+    font-weight: 700;
+    letter-spacing: -0.02em;
+    line-height: 1.3;
+  }
+
+  h3 {
+    font-weight: 600;
+    letter-spacing: -0.015em;
+    line-height: 1.35;
+  }
+
+  h4, h5, h6 {
+    font-weight: 600;
+    line-height: 1.4;
+  }
+
+  /* Tabular figures for aligned banking numbers, currencies and percentages */
+  .tabular-nums,
+  table,
+  .metric-value {
+    font-variant-numeric: tabular-nums;
+  }
+}
+
+/* Enterprise Typography Utility Classes */
+.page-title {
+  font-size: 1.625rem; /* 26px */
+  font-weight: 700;
+  letter-spacing: -0.025em;
+  line-height: 1.25;
+}
+
+.section-heading {
+  font-size: 1.25rem; /* 20px */
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  line-height: 1.3;
+}
+
+.card-heading {
+  font-size: 1.0625rem; /* 17px */
+  font-weight: 700;
+  letter-spacing: -0.015em;
+  line-height: 1.35;
+}
+
+.label-text {
+  font-size: 0.8125rem; /* 13px */
+  font-weight: 500;
+  line-height: 1.35;
+}
+
+.helper-text {
+  font-size: 0.75rem; /* 12px */
+  font-weight: 400;
+  line-height: 1.4;
+}
+
+.btn-text {
+  font-size: 0.875rem; /* 14px */
+  font-weight: 600;
+  letter-spacing: -0.01em;
+}
+
+.nav-item-text {
+  font-size: 0.875rem; /* 14px */
+  font-weight: 500;
+  letter-spacing: -0.01em;
+}
+
+/* Density Mode Definitions: Compact (Dense Data) vs Mobile-Friendly (Large Touch) */
+.density-compact {
+  font-size: 0.875rem;
+}
+
+.density-compact table th,
+.density-compact table td {
+  padding-top: 0.45rem !important;
+  padding-bottom: 0.45rem !important;
+  padding-left: 0.625rem !important;
+  padding-right: 0.625rem !important;
+  font-size: 0.8125rem !important; /* 13px table text */
+}
+
+.density-compact .compact-tight-gap {
+  gap: 0.5rem !important;
+}
+
+.density-compact .space-y-6 > :not([hidden]) ~ :not([hidden]) {
+  margin-top: 0.875rem !important;
+}
+
+.density-compact .space-y-4 > :not([hidden]) ~ :not([hidden]) {
+  margin-top: 0.625rem !important;
+}
+
+.density-compact .p-6 {
+  padding: 0.875rem 1.125rem !important;
+}
+
+.density-compact .p-5 {
+  padding: 0.75rem 1rem !important;
+}
+
+.density-compact .p-4 {
+  padding: 0.625rem 0.75rem !important;
+}
+
+/* Mobile-Friendly / Large Touch Mode */
+.density-mobile-friendly input[type="text"],
+.density-mobile-friendly input[type="number"],
+.density-mobile-friendly select,
+.density-mobile-friendly button.touch-target {
+  min-height: 44px;
+}
+
+.density-mobile-friendly table th,
+.density-mobile-friendly table td {
+  padding-top: 0.75rem;
+  padding-bottom: 0.75rem;
+  font-size: 0.875rem; /* 14px table text */
+}
+
+/* Neutral scrollbars */
+* {
+  scrollbar-width: thin;
+  scrollbar-color: #cbd5e1 transparent;
+}
+html.dark * {
+  scrollbar-color: #3f3f46 transparent;
+}
+
+/* ═══════════════════════════════════════════════════════════════════════
+   GLOBAL DARK THEME MAPPING
+   Maps light-mode utility classes to dark equivalents under `.dark`, so
+   every screen (including views without dark: variants) adapts.
+   Unlayered rules intentionally override Tailwind's layered utilities.
+   ═══════════════════════════════════════════════════════════════════════ */
+
+/* Surfaces */
+.dark .bg-white { background-color: var(--color-slate-900); }
+.dark .bg-slate-50 { background-color: color-mix(in oklab, var(--color-slate-900) 86%, var(--color-slate-700)); }
+.dark .bg-slate-100 { background-color: var(--color-slate-800); }
+.dark .bg-slate-200 { background-color: var(--color-slate-700); }
+
+.dark .hover\:bg-slate-50:hover { background-color: color-mix(in oklab, var(--color-slate-800) 70%, var(--color-slate-700)); }
+.dark .hover\:bg-slate-100:hover { background-color: color-mix(in oklab, var(--color-slate-800) 70%, var(--color-slate-700)); }
+.dark .hover\:bg-slate-200:hover { background-color: var(--color-slate-700); }
+
+/* Borders */
+.dark .border-slate-100 { border-color: color-mix(in srgb, var(--color-slate-800) 72%, transparent); }
+.dark .border-slate-200 { border-color: var(--color-slate-800); }
+.dark .border-slate-200\/70 { border-color: var(--color-slate-800); }
+.dark .border-slate-300 { border-color: var(--color-slate-700); }
+.dark .hover\:border-slate-300:hover { border-color: var(--color-slate-600); }
+.dark .divide-slate-100 > :not([hidden]) ~ :not([hidden]) { border-color: color-mix(in srgb, var(--color-slate-800) 72%, transparent); }
+.dark .divide-slate-200 > :not([hidden]) ~ :not([hidden]) { border-color: var(--color-slate-800); }
+
+/* Text — neutral ramp, minimal hue drift */
+.dark .text-slate-900 { color: var(--color-slate-100); }
+.dark .text-slate-800 { color: var(--color-slate-200); }
+.dark .text-slate-700 { color: var(--color-slate-300); }
+.dark .text-slate-600 { color: var(--color-slate-400); }
+.dark .text-slate-500 { color: var(--color-slate-400); }
+.dark .text-slate-400 { color: var(--color-slate-500); }
+.dark .hover\:text-slate-600:hover,
+.dark .hover\:text-slate-700:hover,
+.dark .hover\:text-slate-800:hover,
+.dark .hover\:text-slate-900:hover { color: var(--color-slate-100); }
+.dark .hover\:text-slate-200:hover { color: var(--color-slate-300); }
+
+/* Primary blue accent */
+.dark .bg-blue-50 { background-color: rgba(59, 130, 246, 0.12); }
+.dark .bg-blue-100 { background-color: rgba(59, 130, 246, 0.16); }
+.dark .border-blue-100 { border-color: rgba(59, 130, 246, 0.28); }
+.dark .border-blue-200 { border-color: rgba(59, 130, 246, 0.35); }
+.dark .text-blue-600,
+.dark .text-blue-700,
+.dark .text-blue-800 { color: var(--color-blue-300); }
+.dark .hover\:bg-blue-50:hover { background-color: rgba(59, 130, 246, 0.18); }
+.dark .hover\:bg-blue-700:hover { background-color: var(--color-blue-500); }
+
+/* Positive / emerald */
+.dark .bg-emerald-50 { background-color: rgba(16, 185, 129, 0.10); }
+.dark .bg-emerald-100 { background-color: rgba(16, 185, 129, 0.15); }
+.dark .border-emerald-100,
+.dark .border-emerald-200,
+.dark .border-emerald-300 { border-color: rgba(16, 185, 129, 0.30); }
+.dark .text-emerald-600,
+.dark .text-emerald-700,
+.dark .text-emerald-800 { color: var(--color-emerald-300); }
+.dark .hover\:bg-emerald-50:hover { background-color: rgba(16, 185, 129, 0.16); }
+.dark .hover\:bg-emerald-700:hover { background-color: var(--color-emerald-500); }
+
+/* Negative / rose */
+.dark .bg-rose-50 { background-color: rgba(244, 63, 94, 0.10); }
+.dark .bg-rose-100 { background-color: rgba(244, 63, 94, 0.15); }
+.dark .border-rose-100,
+.dark .border-rose-200,
+.dark .border-rose-300 { border-color: rgba(244, 63, 94, 0.30); }
+.dark .text-rose-600,
+.dark .text-rose-700,
+.dark .text-rose-800 { color: var(--color-rose-300); }
+.dark .hover\:bg-rose-50:hover { background-color: rgba(244, 63, 94, 0.16); }
+.dark .hover\:text-rose-600:hover { color: var(--color-rose-300); }
+
+/* Warning / amber */
+.dark .bg-amber-50 { background-color: rgba(245, 158, 11, 0.10); }
+.dark .bg-amber-100 { background-color: rgba(245, 158, 11, 0.15); }
+.dark .bg-amber-200 { background-color: rgba(245, 158, 11, 0.22); }
+.dark .border-amber-100,
+.dark .border-amber-200,
+.dark .border-amber-300 { border-color: rgba(245, 158, 11, 0.30); }
+.dark .text-amber-600,
+.dark .text-amber-700,
+.dark .text-amber-800 { color: var(--color-amber-300); }
+.dark .hover\:bg-amber-200:hover { background-color: rgba(245, 158, 11, 0.30); }
+
+/* Digital / purple + teal + cyan */
+.dark .bg-purple-50 { background-color: rgba(147, 51, 234, 0.10); }
+.dark .bg-purple-100 { background-color: rgba(147, 51, 234, 0.15); }
+.dark .border-purple-100,
+.dark .border-purple-200,
+.dark .border-purple-300 { border-color: rgba(147, 51, 234, 0.30); }
+.dark .text-purple-600,
+.dark .text-purple-700,
+.dark .text-purple-800 { color: var(--color-purple-300); }
+.dark .bg-teal-100 { background-color: rgba(20, 184, 166, 0.15); }
+.dark .text-teal-700 { color: var(--color-teal-300); }
+.dark .bg-cyan-100 { background-color: rgba(6, 182, 212, 0.15); }
+.dark .text-cyan-700 { color: var(--color-cyan-300); }
+
+/* Focus rings stay subtle in dark */
+.dark .focus\:ring-blue-500\/20:focus { --tw-ring-color: rgba(59, 130, 246, 0.25); }
