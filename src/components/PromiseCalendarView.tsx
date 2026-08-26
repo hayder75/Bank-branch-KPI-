@@ -1,6 +1,6 @@
 import React, { useMemo, useState } from 'react';
 import {
-  ChevronLeft, ChevronRight, CalendarDays, Target, Sun, Trash2,
+  ChevronLeft, ChevronRight, CalendarDays, Target, Sun,
   TrendingUp, CheckCircle2, AlertTriangle, XCircle, Info, Loader2
 } from 'lucide-react';
 import { useApp } from '../context/AppContext';
@@ -25,7 +25,7 @@ const PERF_CHIP: Record<PromisePerfStatus, { cls: string; icon: React.ElementTyp
 export const PromiseCalendarView: React.FC = () => {
   const {
     currentUser, branches, kpis, promisePlans, promisePerformance,
-    addPromisePlan, deletePromisePlan, showToast,
+    addPromisePlan, showToast,
   } = useApp();
 
   const roleCfg = getRoleConfig(currentUser.role);
@@ -357,7 +357,6 @@ export const PromiseCalendarView: React.FC = () => {
                 <th className="p-3 font-bold text-right">Achieved</th>
                 <th className="p-3 font-bold">Performance</th>
                 <th className="p-3 font-bold">Status</th>
-                <th className="p-3"></th>
               </tr>
             </thead>
             <tbody>
@@ -389,13 +388,7 @@ export const PromiseCalendarView: React.FC = () => {
                       {r.planStatus}
                     </span>
                   </td>
-                  <td className="p-3 text-right">
-                    {canMake && r.planStatus === 'Open' && (
-                      <button onClick={() => deletePromisePlan(r.plan.id)} className="p-1.5 rounded-lg text-slate-300 hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/40 cursor-pointer" title="Delete open promise">
-                        <Trash2 className="w-3.5 h-3.5" />
-                      </button>
-                    )}
-                  </td>
+                  <td className="p-3 text-right text-[10px] text-slate-300 font-semibold">Submitted</td>
                 </tr>
               ))}
             </tbody>

@@ -137,10 +137,10 @@ interface AppContextType {
 const AppContext = createContext<AppContextType | undefined>(undefined);
 
 export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
-  // Authentication state
+  // Authentication state — persisted so refresh keeps BOTH the session AND the exact role
   const [isAuthenticated, setIsAuthenticated] = useState<boolean>(() => {
     try {
-      const saved = sessionStorage.getItem('kpi_auth');
+      const saved = localStorage.getItem('kpi_auth');
       if (saved !== null) return saved === 'true';
     } catch {
       // ignore
@@ -148,7 +148,18 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     return true; // Default signed-in for immediate evaluation, with direct Logout option
   });
 
-  const [currentUser, setCurrentUser] = useState<User>(INITIAL_USERS[1]); // Default to Regional Director (Dr. Dagnachew)
+  const [currentUser, setCurrentUser] = useState<User>(() => {
+    try {
+      const savedId = localStorage.getItem('kpi_user_id');
+      if (savedId) {
+        const found = INITIAL_USERS.find(u => u.id === parseInt(savedId, 10));
+        if (found) return found;
+      }
+    } catch {
+      // ignore
+    }
+    return INITIAL_USERS[1];
+  });
   const [allUsers, setAllUsers] = useState<User[]>(INITIAL_USERS);
 
   // Authentication Login
@@ -167,7 +178,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       setCurrentUser(targetUser);
       setIsAuthenticated(true);
       try {
-        sessionStorage.setItem('kpi_auth', 'true');
+        localStorage.setItem('kpi_auth', 'true');
+        localStorage.setItem('kpi_user_id', String(targetUser.id));
       } catch {}
 
       // Navigate to corresponding primary role view
@@ -212,7 +224,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     );
     setIsAuthenticated(false);
     try {
-      sessionStorage.setItem('kpi_auth', 'false');
+      localStorage.setItem('kpi_auth', 'false');
+      localStorage.removeItem('kpi_user_id');
     } catch {}
     showToast('You have signed out. Please authenticate to access the KPI Portal.', 'info');
   };
@@ -243,7 +256,19 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const [promiseWindowType, setPromiseWindowType] = useState<PromisePeriodType>('WEEKLY');
 
   // UI state
-  const [activeTab, setActiveTab] = useState<string>('dashboard');
+  const [activeTab, setActiveTabState] = useState<string>(() => {
+    try {
+      return localStorage.getItem('kpi_active_tab') || 'dashboard';
+    } catch {
+      return 'dashboard';
+    }
+  });
+  const setActiveTab = (tab: string) => {
+    setActiveTabState(tab);
+    try {
+      localStorage.setItem('kpi_active_tab', tab);
+    } catch {}
+  };
   const [isMobileSimulator, setIsMobileSimulator] = useState<boolean>(false);
   const [viewDensity, setViewDensityState] = useState<ViewDensityMode>(() => {
     try {
@@ -361,6 +386,10 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     }
     if (foundUser) {
       setCurrentUser(foundUser);
+      try {
+        localStorage.setItem('kpi_user_id', String(foundUser.id));
+        localStorage.setItem('kpi_auth', 'true');
+      } catch {}
       if (foundUser.role === 'BRANCH_MANAGER') {
         setSelectedDrillDownBranchId(foundUser.assignedBranchId || 1);
         setActiveTab('branch-portal');
