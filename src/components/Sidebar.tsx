@@ -39,9 +39,6 @@ export const Sidebar: React.FC<SidebarProps> = ({ isMobileOpen, setIsMobileOpen 
     currentUser,
     activeTab,
     setActiveTab,
-    periods,
-    selectedPeriodId,
-    setSelectedPeriodId,
     resetDemoData,
     logout
   } = useApp();
@@ -197,35 +194,6 @@ export const Sidebar: React.FC<SidebarProps> = ({ isMobileOpen, setIsMobileOpen 
           </button>
         </div>
       )}
-
-      {/* Reporting period */}
-      <div className={`pb-3 shrink-0 ${isCollapsed ? 'px-2 flex justify-center' : 'px-3'}`}>
-        {!isCollapsed ? (
-          <div className="relative">
-            <select
-              id="sidebar-period-select"
-              value={selectedPeriodId}
-              onChange={(e) => setSelectedPeriodId(parseInt(e.target.value, 10))}
-              className="w-full bg-slate-50 border border-slate-200/80 rounded-lg px-3 py-2.5 text-[13px] font-semibold text-slate-700 focus:outline-none focus:border-slate-400 cursor-pointer appearance-none pr-8 hover:bg-slate-100/70 transition"
-            >
-              {periods.map(p => (
-                <option key={p.id} value={p.id}>
-                  {p.label} ({p.status})
-                </option>
-              ))}
-            </select>
-            <ChevronDown className="w-3.5 h-3.5 text-slate-400 absolute right-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
-          </div>
-        ) : (
-          <div
-            className="w-9 h-9 rounded-lg bg-slate-50 border border-slate-200/80 flex items-center justify-center text-slate-400 cursor-pointer hover:bg-slate-100 transition"
-            title="Reporting period"
-            onClick={() => setIsCollapsed(false)}
-          >
-            <Calendar className="w-4 h-4" />
-          </div>
-        )}
-      </div>
 
       {/* Navigation */}
       <nav className="flex-1 overflow-y-auto px-3 pb-4">

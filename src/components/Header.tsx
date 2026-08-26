@@ -27,9 +27,6 @@ import { RoleInfoModal } from './RoleInfoModal';
 export const Header: React.FC = () => {
   const { 
     currentUser, 
-    periods, 
-    selectedPeriodId, 
-    setSelectedPeriodId, 
     activePeriod, 
     activeTab, 
     setActiveTab, 
@@ -71,25 +68,8 @@ export const Header: React.FC = () => {
             </div>
           </div>
 
-          {/* Action Controls: Period Selector, Authenticated User Identity Badge, View Modes, Mobile Sim Toggle, Logout */}
+          {/* Action Controls: Authenticated User Identity Badge, View Modes, Mobile Sim Toggle, Logout */}
           <div className="flex flex-wrap items-center gap-2.5">
-            
-            {/* Reporting Period Selector */}
-            <div className="flex items-center bg-slate-800/90 rounded-lg px-2.5 py-1.5 border border-slate-700 text-xs">
-              <Calendar className="w-4 h-4 text-blue-400 mr-2 shrink-0" />
-              <select
-                id="period-select"
-                value={selectedPeriodId}
-                onChange={(e) => setSelectedPeriodId(parseInt(e.target.value, 10))}
-                className="bg-transparent text-slate-200 focus:outline-none text-xs font-medium cursor-pointer"
-              >
-                {periods.map(p => (
-                  <option key={p.id} value={p.id} className="bg-slate-900 text-white">
-                    {p.label} {p.status === 'Open' ? '🟢' : '🔒'}
-                  </option>
-                ))}
-              </select>
-            </div>
 
             {/* Authenticated User & Role Scope Badge */}
             <div 

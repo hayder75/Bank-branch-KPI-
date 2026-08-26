@@ -73,7 +73,7 @@ export const PromiseCalendarView: React.FC = () => {
         p.endDate === selRange.endDate && derivePlanStatus(p) === 'Open')
     : [];
 
-  const handleSubmit = () => {
+  const handleSubmit = async () => {
     if (!selectedDay) return;
     if (!Number.isFinite(amountNum) || amountNum <= 0) {
       showToast('Enter a valid promised amount first.', 'warning');
@@ -81,7 +81,7 @@ export const PromiseCalendarView: React.FC = () => {
     }
     setSubmitting(true);
     try {
-      addPromisePlan({ branchId, kpiId: kpiIdInput, anchorDate: selectedDay, periodType, totalPromised: amountNum });
+      await addPromisePlan({ branchId, kpiId: kpiIdInput, anchorDate: selectedDay, periodType, totalPromised: amountNum });
       setAmountInput('');
       setSelectedDay(null);
     } catch (e: any) {

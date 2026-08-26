@@ -29,11 +29,13 @@ interface QuickRoleItem {
   icon: React.ElementType;
 }
 
+const DEMO_PASSWORD_HINT = 'bank123';
+
 export const LoginPage: React.FC = () => {
   const { allUsers, login, theme, toggleTheme } = useApp();
 
   const [usernameOrEmail, setUsernameOrEmail] = useState<string>('rd.dagnachew@bank.et');
-  const [password, setPassword] = useState<string>('1234');
+  const [password, setPassword] = useState<string>(DEMO_PASSWORD_HINT);
   const [showPassword, setShowPassword] = useState<boolean>(false);
   const [selectedRoleId, setSelectedRoleId] = useState<number>(2);
   const [isLoading, setIsLoading] = useState<boolean>(false);
@@ -86,38 +88,28 @@ export const LoginPage: React.FC = () => {
     },
   ];
 
-  const matchedUser: User | undefined = allUsers.find(
-    u => u.email.toLowerCase() === usernameOrEmail.trim().toLowerCase() ||
-         u.username.toLowerCase() === usernameOrEmail.trim().toLowerCase() ||
-         u.id === selectedRoleId
-  );
-
   const handleSelectRole = (roleItem: QuickRoleItem) => {
     setSelectedRoleId(roleItem.userId);
     setUsernameOrEmail(roleItem.userEmail);
-    setPassword('1234');
+    setPassword(DEMO_PASSWORD_HINT);
   };
 
-  const handleDirectLogin = (userToLogin: User) => {
+  const handleDirectLogin = (roleItem: QuickRoleItem) => {
+    setSelectedRoleId(roleItem.userId);
+    setUsernameOrEmail(roleItem.userEmail);
+    doLogin(roleItem.userEmail, DEMO_PASSWORD_HINT);
+  };
+
+  const doLogin = async (u: string, p: string) => {
+    if (!u.trim() || !p.trim()) return;
     setIsLoading(true);
-    setTimeout(() => {
-      login(userToLogin);
-      setIsLoading(false);
-    }, 200);
+    await login({ usernameOrEmail: u, password: p });
+    setIsLoading(false);
   };
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!usernameOrEmail.trim()) return;
-
-    setIsLoading(true);
-    setTimeout(() => {
-      const success = login({ usernameOrEmail, password });
-      setIsLoading(false);
-      if (!success && matchedUser) {
-        login(matchedUser);
-      }
-    }, 250);
+    doLogin(usernameOrEmail, password);
   };
 
   return (
@@ -171,7 +163,7 @@ export const LoginPage: React.FC = () => {
           <section className="lg:col-span-7 bg-white dark:bg-slate-900 rounded-xl border border-slate-200/80 dark:border-slate-800 shadow-card p-4 sm:p-5">
             <div className="flex items-center justify-between mb-3">
               <h3 className="text-sm font-bold text-slate-900 dark:text-white">Fast Role Login</h3>
-              <span className="text-[11px] text-slate-400 font-medium">One click · No password needed</span>
+              <span className="text-[11px] text-slate-400 font-medium">One click · demo password filled</span>
             </div>
 
             <div className="border border-slate-100 dark:border-slate-800 rounded-lg divide-y divide-slate-100 dark:divide-slate-800 overflow-hidden">
@@ -214,7 +206,10 @@ export const LoginPage: React.FC = () => {
                       type="button"
                       onClick={(e) => {
                         e.stopPropagation();
-                        if (userObj) handleDirectLogin(userObj);
+                        setSelectedRoleId(r.userId);
+                        setUsernameOrEmail(r.userEmail);
+                        setPassword(DEMO_PASSWORD_HINT);
+                        doLogin(r.userEmail, DEMO_PASSWORD_HINT);
                       }}
                       className={`shrink-0 h-8 pl-3 pr-2.5 flex items-center gap-1 text-[11px] font-bold rounded-lg transition cursor-pointer ${
                         isSelected
@@ -271,7 +266,7 @@ export const LoginPage: React.FC = () => {
                     Password
                   </label>
                   <span className="text-[11px] text-slate-400 font-medium">
-                    Demo: 1234
+                    Demo password: bank123
                   </span>
                 </div>
                 <div className="relative">
@@ -296,21 +291,24 @@ export const LoginPage: React.FC = () => {
                 </div>
               </div>
 
-              {matchedUser && (
-                <div className="flex items-center gap-2.5 border border-slate-100 dark:border-slate-800 bg-slate-50/80 dark:bg-slate-800/50 rounded-lg py-2.5 pl-3 pr-3">
-                  <span className="w-8 h-8 rounded-lg bg-slate-900 dark:bg-blue-600 flex items-center justify-center text-white text-[10px] font-bold tracking-wide shrink-0">
-                    {matchedUser.fullName.split(' ').map(n => n.charAt(0)).slice(0, 2).join('').toUpperCase()}
-                  </span>
-                  <div className="min-w-0 leading-tight">
-                    <div className="text-xs font-bold text-slate-800 dark:text-slate-200 truncate">
-                      {matchedUser.fullName}
-                    </div>
-                    <div className="text-[10px] text-slate-400 mt-0.5">
-                      {matchedUser.role.replace(/_/g, ' ').toLowerCase()} · ready
+              {(() => {
+                const preview = quickRoles.find(r => r.userId === selectedRoleId);
+                return preview ? (
+                  <div className="flex items-center gap-2.5 border border-slate-100 dark:border-slate-800 bg-slate-50/80 dark:bg-slate-800/50 rounded-lg py-2.5 pl-3 pr-3">
+                    <span className="w-8 h-8 rounded-lg bg-slate-900 dark:bg-blue-600 flex items-center justify-center text-white text-[10px] font-bold tracking-wide shrink-0">
+                      {preview.roleTitle.split(' ').map(n => n.charAt(0)).slice(0, 2).join('').toUpperCase()}
+                    </span>
+                    <div className="min-w-0 leading-tight">
+                      <div className="text-xs font-bold text-slate-800 dark:text-slate-200 truncate">
+                        {preview.roleTitle}
+                      </div>
+                      <div className="text-[10px] text-slate-400 mt-0.5">
+                        {preview.userEmail} · ready
+                      </div>
                     </div>
                   </div>
-                </div>
-              )}
+                ) : null;
+              })()}
 
               <button
                 id="login-submit-btn"

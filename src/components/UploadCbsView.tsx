@@ -233,34 +233,38 @@ export const UploadCbsView: React.FC = () => {
     }
   };
 
-  const flattenAccepted = (): CbsParseResult['accepted'] => {
-    if (!parsedRows) return [];
-    const out: CbsParseResult['accepted'] = [];
-    parsedRows.forEach(r => {
-      (Object.entries(r.values) as [string, number][]).forEach(([kid, amount]) => {
-        out.push({ date: r.date, branchId: branchByName.get(normalize(r.nameRaw))?.id || branchByCode.get(r.codeRaw)?.id || 0, kpiId: Number(kid), amount });
-      });
-    });
-    return out;
-  };
-
-  const confirmImport = () => {
+  const confirmImport = async () => {
     if (!parsedRows || parsedRows.length === 0) return;
     setCommitting(true);
     try {
-      const result: CbsParseResult = {
-        rowsTotal: parsedRows.length + parseErrors.length,
-        accepted: flattenAccepted(),
-        rejected: parseErrors,
-        unrecognizedColumns: unrecognized,
-      };
-      const batch = uploadCbsBatch({ fileName, parsed: result });
-      setLastResult({ fileName, accepted: batch.rowsAccepted, rejected: batch.rowsRejected, errors: parseErrors });
+      // Send the RAW rows — the server re-validates every code/name/KPI against the master data
+      const rows = parsedRows.map(r => ({
+        rowIndex: r.rowIndex,
+        date: r.date,
+        code: r.codeRaw,
+        name: r.nameRaw,
+        values: Object.fromEntries(
+          Object.entries(r.values).map(([kid, amount]) => {
+            const kpi = activeKpis.find(k => k.id === Number(kid));
+            return [kpi ? kpi.code : String(kid), amount];
+          })
+        ),
+      }));
+      const result = await uploadCbsBatch({ fileName, rows });
+      const totalRejected = parseErrors.length + result.rejected.length;
+      setLastResult({
+        fileName,
+        accepted: result.acceptedCount,
+        rejected: totalRejected,
+        errors: [...parseErrors, ...result.rejected],
+      });
       setParsedRows(null);
       setParseErrors([]);
       setFileName('');
       if (fileRef.current) fileRef.current.value = '';
-      showToast(`Imported ${batch.rowsAccepted} daily figures from CBS file.`, 'success');
+      showToast(`Imported ${result.acceptedCount} daily figures from CBS file.`, 'success');
+    } catch (e: any) {
+      showToast(e?.message || 'Import failed', 'warning');
     } finally {
       setCommitting(false);
     }

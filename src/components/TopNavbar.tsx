@@ -18,9 +18,7 @@ export const TopNavbar: React.FC<TopNavbarProps> = ({ onOpenMobileSidebar }) => 
   const {
     currentUser,
     activeTab,
-    periods,
-    selectedPeriodId,
-    setSelectedPeriodId,
+
     theme,
     toggleTheme,
     logout
@@ -94,20 +92,6 @@ export const TopNavbar: React.FC<TopNavbarProps> = ({ onOpenMobileSidebar }) => 
             />
           </div>
 
-          {/* Period selector */}
-          <select
-            id="header-period-select"
-            value={selectedPeriodId}
-            onChange={(e) => setSelectedPeriodId(parseInt(e.target.value, 10))}
-            className="hidden sm:block h-11 bg-slate-50 dark:bg-slate-800 border border-transparent dark:border-slate-700 rounded-lg px-3 text-[13px] font-semibold text-slate-700 dark:text-slate-200 focus:outline-none focus:border-slate-300 dark:focus:border-slate-600 cursor-pointer hover:bg-slate-100 dark:hover:bg-slate-700 transition"
-            aria-label="Reporting period"
-          >
-            {periods.map(p => (
-              <option key={p.id} value={p.id}>
-                {p.label}
-              </option>
-            ))}
-          </select>
 
           {/* Theme toggle */}
           <button

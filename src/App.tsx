@@ -17,7 +17,7 @@ import { CheckCircle2, AlertCircle, ShieldAlert, ArrowRight } from 'lucide-react
 import { getRoleConfig, isTabAllowed } from './utils/rolePermissions';
 
 const MainContent: React.FC = () => {
-  const { isAuthenticated, currentUser, activeTab, setActiveTab, toastMessage, isMobileSimulator, viewDensity } = useApp();
+  const { isAuthenticated, currentUser, activeTab, setActiveTab, toastMessage, isMobileSimulator, viewDensity, dataReady } = useApp();
   const [isMobileSidebarOpen, setIsMobileSidebarOpen] = useState(false);
 
   // Auto redirect if the currently selected tab is not allowed for the user's role
@@ -51,6 +51,18 @@ const MainContent: React.FC = () => {
           </div>
         )}
       </>
+    );
+  }
+
+  // Show a loader while the authenticated session pulls its data from the backend
+  if (isAuthenticated && !dataReady) {
+    return (
+      <div className="min-h-screen flex items-center justify-center bg-[#f7f8fa] dark:bg-slate-950">
+        <div className="flex flex-col items-center gap-3">
+          <span className="w-8 h-8 border-2 border-slate-300 border-t-blue-600 rounded-full animate-spin" />
+          <p className="text-xs font-semibold text-slate-400">Loading your workspace…</p>
+        </div>
+      </div>
     );
   }
 

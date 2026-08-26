@@ -11,6 +11,7 @@ import {
   EyeOff
 } from 'lucide-react';
 import { useApp } from '../context/AppContext';
+import { UserManagement } from './UserManagement';
 import { KpiCategory, KpiUnit, KpiCalculationType } from '../types';
 import { RoleInfoModal } from './RoleInfoModal';
 
@@ -22,17 +23,14 @@ export const AdminView: React.FC = () => {
     kpis,
     addKpi,
     toggleKpiStatus,
-    periods,
-    updatePeriodStatus,
-    createPeriod,
     thresholds,
     updateThresholds,
     allUsers,
     currentUser,
-    resetDemoData
+    resetDemoData,
   } = useApp();
 
-  const [activeSubTab, setActiveSubTab] = useState<'KPIS' | 'ORGANIZATION' | 'PERIODS' | 'THRESHOLDS' | 'ROLES_USERS'>('KPIS');
+  const [activeSubTab, setActiveSubTab] = useState<'KPIS' | 'ORGANIZATION' | 'USERS' | 'THRESHOLDS' | 'ROLES_USERS'>('KPIS');
   const [isRoleModalOpen, setIsRoleModalOpen] = useState(false);
 
   // Strict role check
@@ -60,11 +58,6 @@ export const AdminView: React.FC = () => {
   // Threshold form state
   const [thresholdDraft, setThresholdDraft] = useState(thresholds);
 
-  // Period creator form
-  const [isAddingPeriod, setIsAddingPeriod] = useState<boolean>(false);
-  const [newPeriodWeek, setNewPeriodWeek] = useState<number>(36);
-  const [newPeriodStart, setNewPeriodStart] = useState<string>('2026-09-01');
-  const [newPeriodEnd, setNewPeriodEnd] = useState<string>('2026-09-06');
 
   const handleCreateKpi = (e: React.FormEvent) => {
     e.preventDefault();
@@ -94,24 +87,11 @@ export const AdminView: React.FC = () => {
     updateThresholds(thresholdDraft);
   };
 
-  const handleCreatePeriod = (e: React.FormEvent) => {
-    e.preventDefault();
-    createPeriod({
-      year: 2026,
-      weekNumber: newPeriodWeek,
-      startDate: newPeriodStart,
-      endDate: newPeriodEnd,
-      commitmentDeadline: `${newPeriodStart}T10:00:00.000Z`,
-      status: 'Draft',
-      label: `Week ${newPeriodWeek} (${newPeriodStart} - ${newPeriodEnd}, 2026)`,
-    });
-    setIsAddingPeriod(false);
-  };
 
   const subTabs: { id: typeof activeSubTab; label: string }[] = [
     { id: 'KPIS', label: `KPI Catalog (${kpis.length})` },
     { id: 'ORGANIZATION', label: 'Organization' },
-    { id: 'PERIODS', label: 'Reporting Weeks' },
+    { id: 'USERS', label: 'User Management' },
     { id: 'THRESHOLDS', label: 'Thresholds & Pace' },
     { id: 'ROLES_USERS', label: `Roles & Users (${allUsers.length})` },
   ];
@@ -358,77 +338,8 @@ export const AdminView: React.FC = () => {
         </div>
       )}
 
-      {/* Sub-Tab 3: Reporting Periods */}
-      {activeSubTab === 'PERIODS' && (
-        <div className="space-y-4">
-          <div className="flex items-center justify-between">
-            <div>
-              <h3 className="text-sm font-bold text-slate-900 dark:text-white">Reporting Period Lifecycle</h3>
-              <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">Manage commitment lockout deadlines and reporting weeks.</p>
-            </div>
-            <button
-              onClick={() => setIsAddingPeriod(!isAddingPeriod)}
-              className={primaryBtnCls}
-            >
-              + Create Future Period
-            </button>
-          </div>
-
-          {isAddingPeriod && (
-            <form onSubmit={handleCreatePeriod} className="bg-white dark:bg-slate-900 rounded-xl p-5 border border-slate-900 dark:border-blue-600 shadow-card grid grid-cols-1 sm:grid-cols-4 gap-3 items-end">
-              <div>
-                <label className={labelCls}>Week Number</label>
-                <input type="number" value={newPeriodWeek} onChange={(e) => setNewPeriodWeek(parseInt(e.target.value, 10) || 1)} className={inputCls} required />
-              </div>
-              <div>
-                <label className={labelCls}>Start Date</label>
-                <input type="date" value={newPeriodStart} onChange={(e) => setNewPeriodStart(e.target.value)} className={inputCls} required />
-              </div>
-              <div>
-                <label className={labelCls}>End Date</label>
-                <input type="date" value={newPeriodEnd} onChange={(e) => setNewPeriodEnd(e.target.value)} className={inputCls} required />
-              </div>
-              <button type="submit" className={primaryBtnCls}>Create Period</button>
-            </form>
-          )}
-
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-            {periods.map(p => (
-              <div key={p.id} className="bg-white dark:bg-slate-900 rounded-xl p-5 border border-slate-200/80 dark:border-slate-800 shadow-card space-y-3">
-                <div className="flex items-center justify-between">
-                  <span className="text-sm font-extrabold text-slate-900 dark:text-white">Week {p.weekNumber}</span>
-                  <span className={`px-2 py-0.5 rounded-md text-[10px] font-bold border ${
-                    p.status === 'Open'
-                      ? 'bg-emerald-50 dark:bg-emerald-900/20 text-emerald-700 dark:text-emerald-300 border-emerald-200 dark:border-emerald-800'
-                      : 'bg-slate-50 dark:bg-slate-800 text-slate-500 dark:text-slate-400 border-slate-200/80 dark:border-slate-700'
-                  }`}>
-                    {p.status}
-                  </span>
-                </div>
-                <div className="text-xs text-slate-400">
-                  {p.startDate} to {p.endDate}
-                </div>
-                <div className="pt-3 border-t border-dashed border-slate-200 dark:border-slate-700">
-                  {p.status === 'Open' ? (
-                    <button
-                      onClick={() => updatePeriodStatus(p.id, 'Locked')}
-                      className="w-full h-8 text-xs font-bold rounded-md bg-amber-50 dark:bg-amber-900/20 text-amber-700 dark:text-amber-300 border border-amber-200 dark:border-amber-800 hover:bg-amber-100 dark:hover:bg-amber-900/40 transition cursor-pointer"
-                    >
-                      Lock Commitments
-                    </button>
-                  ) : (
-                    <button
-                      onClick={() => updatePeriodStatus(p.id, 'Open')}
-                      className="w-full h-8 text-xs font-bold rounded-md bg-emerald-50 dark:bg-emerald-900/20 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800 hover:bg-emerald-100 dark:hover:bg-emerald-900/40 transition cursor-pointer"
-                    >
-                      Open Submissions
-                    </button>
-                  )}
-                </div>
-              </div>
-            ))}
-          </div>
-        </div>
+      {activeSubTab === 'USERS' && (
+        <UserManagement />
       )}
 
       {/* Sub-Tab 4: Thresholds */}
