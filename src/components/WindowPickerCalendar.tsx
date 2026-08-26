@@ -102,8 +102,10 @@ export const WindowPickerCalendar: React.FC<WindowPickerCalendarProps> = ({
                 className={`h-7 rounded-md text-[11px] font-bold transition relative cursor-pointer disabled:cursor-not-allowed ${
                   sunday
                     ? 'bg-slate-50 dark:bg-slate-950 text-slate-300 dark:text-slate-700'
-                    : inWindow && isAnchorInWindow
+                    : iso === anchorDate
                     ? 'bg-blue-600 text-white shadow-sm hover:bg-blue-700'
+                    : inWindow && isAnchorInWindow
+                    ? 'bg-blue-50 dark:bg-blue-950/40 text-blue-500 dark:text-blue-300 border border-dashed border-blue-300 dark:border-blue-800'
                     : past
                     ? 'bg-slate-50 dark:bg-slate-900 text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 border border-slate-100 dark:border-slate-800'
                     : 'bg-white dark:bg-slate-900 text-slate-500 hover:bg-blue-50 dark:hover:bg-slate-800 border border-slate-200/70 dark:border-slate-800'
@@ -111,7 +113,7 @@ export const WindowPickerCalendar: React.FC<WindowPickerCalendarProps> = ({
               >
                 {i + 1}
                 {sunday && <Sun className="w-2 h-2 absolute top-0.5 right-0.5 text-slate-300 dark:text-slate-700" />}
-                {isToday && inWindow && <span className="absolute bottom-0.5 left-1/2 -translate-x-1/2 w-1 h-1 rounded-full bg-white" />}
+                {isToday && inWindow && <span className="absolute bottom-0.5 left-1/2 -translate-x-1/2 w-1 h-1 rounded-full bg-blue-500" />}
               </button>
             );
           })}
