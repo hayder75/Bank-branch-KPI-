@@ -29,7 +29,7 @@ interface QuickRoleItem {
   icon: React.ElementType;
 }
 
-const DEMO_PASSWORD_HINT = 'bank123';
+const DEMO_PASSWORD_HINT = '1234';
 
 export const LoginPage: React.FC = () => {
   const { allUsers, login, theme, toggleTheme } = useApp();
@@ -44,45 +44,45 @@ export const LoginPage: React.FC = () => {
     {
       role: 'BRANCH_MANAGER',
       roleTitle: 'Branch Manager',
-      userId: 17,
-      userName: 'Ahmed Mohammed',
-      userEmail: 'ahmed.m@bank.et',
-      scopeText: 'Hawassa Main (BR-001)',
+      userId: 1,
+      userName: 'e.g. Hawassa Branch',
+      userEmail: '191932',
+      scopeText: 'Login: your branch code',
       icon: Building2,
     },
     {
       role: 'AREA_MANAGER',
       roleTitle: 'Area Manager',
-      userId: 3,
-      userName: 'Tariku Mengistu',
-      userEmail: 'tariku.m@bank.et',
-      scopeText: 'Area 1 (35 Branches)',
+      userId: 2,
+      userName: 'Habtamu',
+      userEmail: 'area-01',
+      scopeText: 'Login: area-01 … area-03',
       icon: Briefcase,
     },
     {
       role: 'AREA_CLUSTER',
       roleTitle: 'Cluster Officer',
-      userId: 6,
-      userName: 'John Haile',
-      userEmail: 'john.h@bank.et',
-      scopeText: 'Cluster 1A (10 Branches)',
+      userId: 3,
+      userName: 'Segni',
+      userEmail: 'cl-01',
+      scopeText: 'Login: cl-01 … cl-11',
       icon: Users,
     },
     {
       role: 'REGIONAL_DIRECTOR',
       roleTitle: 'Regional Director',
-      userId: 2,
+      userId: 4,
       userName: 'Dr. Dagnachew Assefa',
-      userEmail: 'rd.dagnachew@bank.et',
-      scopeText: 'Southern Region (100 Branches)',
+      userEmail: 'rd.dagnachew',
+      scopeText: 'Southern Region (99 Branches)',
       icon: ShieldCheck,
     },
     {
       role: 'ADMIN',
       roleTitle: 'System Admin',
-      userId: 1,
+      userId: 5,
       userName: 'Solomon Bekele',
-      userEmail: 'admin.solomon@bank.et',
+      userEmail: 'admin',
       scopeText: 'System Configuration',
       icon: Sliders,
     },
@@ -266,7 +266,7 @@ export const LoginPage: React.FC = () => {
                     Password
                   </label>
                   <span className="text-[11px] text-slate-400 font-medium">
-                    Demo password: bank123
+                    Demo password: 1234
                   </span>
                 </div>
                 <div className="relative">

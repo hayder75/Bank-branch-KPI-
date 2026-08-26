@@ -11,6 +11,7 @@ import {
   TrendingUp,
   CloudUpload,
   LogOut,
+  KeyRound,
   Layers,
   ChevronLeft,
   ChevronRight,
@@ -19,6 +20,7 @@ import {
   ChevronDown
 } from 'lucide-react';
 import { useApp } from '../context/AppContext';
+import { ChangePasswordModal } from './ChangePasswordModal';
 import { getRoleConfig, isTabAllowed } from '../utils/rolePermissions';
 import { RoleInfoModal } from './RoleInfoModal';
 
@@ -45,6 +47,7 @@ export const Sidebar: React.FC<SidebarProps> = ({ isMobileOpen, setIsMobileOpen 
 
   const [isCollapsed, setIsCollapsed] = useState(false);
   const [isRoleModalOpen, setIsRoleModalOpen] = useState(false);
+  const [isPasswordModalOpen, setIsPasswordModalOpen] = useState(false);
 
   const currentRoleConfig = getRoleConfig(currentUser.role);
   const isSystemAdmin = currentUser.role === 'ADMIN' || currentUser.role === 'SUPER_ADMIN';
@@ -283,6 +286,13 @@ export const Sidebar: React.FC<SidebarProps> = ({ isMobileOpen, setIsMobileOpen 
               {currentUser.fullName.charAt(0)}
             </div>
             <button
+              onClick={() => setIsPasswordModalOpen(true)}
+              className="p-2 rounded-md text-slate-500 hover:text-blue-600 hover:bg-slate-100 transition cursor-pointer"
+              title="Change my password"
+            >
+              <KeyRound className="w-5 h-5" />
+            </button>
+            <button
               onClick={logout}
               className="p-2 rounded-md text-slate-500 hover:text-rose-600 hover:bg-rose-50 transition cursor-pointer"
               title="Sign Out"
@@ -297,6 +307,9 @@ export const Sidebar: React.FC<SidebarProps> = ({ isMobileOpen, setIsMobileOpen 
         isOpen={isRoleModalOpen}
         onClose={() => setIsRoleModalOpen(false)}
       />
+      {isPasswordModalOpen && (
+        <ChangePasswordModal onClose={() => setIsPasswordModalOpen(false)} />
+      )}
     </div>
   );
 

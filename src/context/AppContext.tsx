@@ -31,6 +31,7 @@ interface AppContextType {
   isAuthenticated: boolean;
   dataReady: boolean;
   login: (credentials: { usernameOrEmail: string; password: string }) => Promise<boolean>;
+  changePassword: (currentPassword: string, newPassword: string) => Promise<boolean>;
   logout: () => void;
   switchRole: (role: UserRole, targetId?: number) => void;
   allUsers: User[];
@@ -248,6 +249,20 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       return true;
     } catch (e: any) {
       showToast(e?.message || 'Login failed', 'warning');
+      return false;
+    }
+  };
+
+  const changePassword = async (currentPassword: string, newPassword: string): Promise<boolean> => {
+    try {
+      await apiFetch('/auth/change-password', {
+        method: 'POST',
+        body: JSON.stringify({ currentPassword, newPassword }),
+      });
+      showToast('Password changed successfully.', 'success');
+      return true;
+    } catch (e: any) {
+      showToast(e.message, 'warning');
       return false;
     }
   };
@@ -594,6 +609,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         isAuthenticated,
         dataReady,
         login,
+        changePassword,
         logout,
         switchRole,
         allUsers,

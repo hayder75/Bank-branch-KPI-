@@ -74,6 +74,31 @@ router.post('/auth/login', async (req, res) => {
   }
 });
 
+// ================= CHANGE OWN PASSWORD =================
+router.post('/auth/change-password', authRequired, async (req, res) => {
+  const { currentPassword, newPassword } = req.body || {};
+  const client = await pool.connect();
+  try {
+    const meR = await client.query(`SELECT * FROM users WHERE id=$1`, [req.userId]);
+    const me = meR.rows[0];
+    if (!me) return res.status(401).json({ error: 'Not authenticated' });
+    if (!currentPassword || !verifyPassword(String(currentPassword), me.password_hash)) {
+      return res.status(401).json({ error: 'Current password is incorrect' });
+    }
+    if (!newPassword || String(newPassword).length < 4) {
+      return res.status(400).json({ error: 'New password must be at least 4 characters' });
+    }
+    await client.query(`UPDATE users SET password_hash=$1 WHERE id=$2`, [hashPassword(String(newPassword)), me.id]);
+    await audit(client, req, 'PASSWORD_CHANGED', 'users', me.id, `User @${me.username} changed their own password`);
+    res.json({ ok: true });
+  } catch (e) {
+    console.error('change-password', e);
+    res.status(500).json({ error: 'Server error' });
+  } finally {
+    client.release();
+  }
+});
+
 // ================= BOOTSTRAP =================
 router.get('/bootstrap', authRequired, async (req, res) => {
   try {
@@ -393,7 +418,7 @@ router.post('/users', roleRequired('ADMIN', 'SUPER_ADMIN'), async (req, res) => 
     }
     const ALLOWED = ['ADMIN', 'REGIONAL_DIRECTOR', 'AREA_MANAGER', 'AREA_CLUSTER', 'CLUSTER_OFFICER', 'BRANCH_MANAGER'];
     if (!ALLOWED.includes(role)) return res.status(400).json({ error: 'Invalid role' });
-    if (String(password).length < 6) return res.status(400).json({ error: 'Password must be at least 6 characters' });
+    if (String(password).length < 4) return res.status(400).json({ error: 'Password must be at least 4 characters' });
 
     const dup = await client.query(`SELECT id FROM users WHERE LOWER(username)=LOWER($1) OR LOWER(email)=LOWER($2)`, [username, email]);
     if (dup.rows.length) return res.status(409).json({ error: 'Username or email already exists' });

@@ -86,7 +86,20 @@ async function main() {
     })]
   );
 
-  if ((await pool.query('SELECT COUNT(*)::INT AS c FROM users')).rows[0].c === 0) {
+  const wantUserReseed = process.argv.includes('--users');
+  if ((await pool.query('SELECT COUNT(*)::INT AS c FROM users')).rows[0].c === 0 || wantUserReseed) {
+    // Wipe existing accounts + links (idempotent full reset of identities)
+    await pool.query(`DELETE FROM progress_notes`);
+    await pool.query(`DELETE FROM commitment_history`);
+    await pool.query(`DELETE FROM cbs_actuals`);
+    await pool.query(`DELETE FROM cbs_uploads`);
+    await pool.query(`DELETE FROM promise_plans`);
+    await pool.query(`DELETE FROM users`);
+    await pool.query(`ALTER SEQUENCE users_id_seq RESTART WITH 1`);
+    await pool.query(`UPDATE areas SET manager_user_id=NULL`);
+    await pool.query(`UPDATE clusters SET officer_user_id=NULL`);
+    await pool.query(`UPDATE branches SET manager_user_id=NULL, manager_name=''`);
+
     const hash = bcrypt.hashSync(DEMO_PASSWORD, 10);
     const adminHash = bcrypt.hashSync(ADMIN_PASSWORD, 10);
     const ins = async (username, fullName, email, role, areaId, clusterId, branchId, pw) => {
@@ -97,35 +110,35 @@ async function main() {
       return r.rows[0].id;
     };
 
-    await ins('admin', 'Solomon Bekele', 'admin.solomon@bank.et', 'ADMIN', null, null, null, adminHash);
+    // 1. Admin
+    await ins('admin', 'Solomon Bekele', 'admin@bank.et', 'ADMIN', null, null, null, adminHash);
+    // 2. Regional Director
     await ins('rd.dagnachew', 'Dr. Dagnachew Assefa', 'rd.dagnachew@bank.et', 'REGIONAL_DIRECTOR', null, null, null, hash);
 
+    // 3. Area Managers — login = area code (AREA-01 …)
     for (const a of org.areas) {
-      const mgr = a.managerName;
-      const id = await ins(`am.${mgr.toLowerCase()}`, mgr, `${mgr.toLowerCase()}.a@bank.et`, 'AREA_MANAGER', a.id, null, null, hash);
+      const id = await ins(a.code.toLowerCase(), a.managerName, `${a.code.toLowerCase()}@bank.et`, 'AREA_MANAGER', a.id, null, null, hash);
       await pool.query(`UPDATE areas SET manager_user_id=$1 WHERE id=$2`, [id, a.id]);
     }
+
+    // 4. Cluster Officers — login = cluster code (CL-01 …)
     for (const c of org.clusters) {
-      const base = `co.${c.officerName.toLowerCase().replace(/\s+/g, '')}`;
-      // Two areas can share an officer name (e.g. two "Jemal" clusters) -> suffix by cluster
-      const dupCount = org.clusters.filter(x => x.officerName === c.officerName).length;
-      const uname = dupCount > 1 ? `${base}-a${c.areaId}` : base;
-      const id = await ins(uname, c.officerName, `${uname}@bank.et`, 'CLUSTER_OFFICER', c.areaId, c.id, null, hash);
+      const id = await ins(c.code.toLowerCase(), c.officerName, `${c.code.toLowerCase()}@bank.et`, 'CLUSTER_OFFICER', c.areaId, c.id, null, hash);
       await pool.query(`UPDATE clusters SET officer_user_id=$1 WHERE id=$2`, [id, c.id]);
     }
-    for (const [username, fullName] of [['bm.ahmed', 'Ahmed Mohammed'], ['bm.senait', 'Senait Desta'], ['bm.mulugeta', 'Mulugeta Kebede'], ['bm.chala', 'Chala Gemechu']]) {
-      // assigned in same order as original seed: Hawassa(52), Dilla(32), Shashemene(83), Menaharia(54)
+
+    // 5. Branch Manager for EVERY branch — login = branch code (e.g. 191932)
+    let created = 0;
+    for (const b of org.branches) {
+      const uname = b.code ? b.code : b.name.toLowerCase().replace(/[^a-z0-9]+/g, '.').replace(/^\.|\.$/g, '');
+      if (!uname) continue;
+      const fullName = `Manager of ${b.name}`;
+      const id = await ins(uname, fullName, `bm.${uname}@bank.et`, 'BRANCH_MANAGER', b.areaId, b.clusterId, b.id, hash);
+      await pool.query(`UPDATE branches SET manager_user_id=$1, manager_name=$2 WHERE id=$3`, [id, fullName, b.id]);
+      created++;
     }
-    const bmBranches = [52, 32, 83, 54];
-    const bmNames = [['bm.ahmed', 'Ahmed Mohammed'], ['bm.senait', 'Senait Desta'], ['bm.mulugeta', 'Mulugeta Kebede'], ['bm.chala', 'Chala Gemechu']];
-    for (let i = 0; i < bmNames.length; i++) {
-      const br = await pool.query(`SELECT * FROM branches WHERE id=$1`, [bmBranches[i]]);
-      const b = br.rows[0];
-      if (!b) continue;
-      const id = await ins(bmNames[i][0], bmNames[i][1], `${bmNames[i][0]}@bank.et`, 'BRANCH_MANAGER', b.area_id, b.cluster_id, b.id, hash);
-      await pool.query(`UPDATE branches SET manager_user_id=$1, manager_name=$2 WHERE id=$3 AND manager_user_id IS NULL`, [id, bmNames[i][1], b.id]);
-    }
-    console.log(`seeded users (demo password: ${DEMO_PASSWORD}, admin password: ${ADMIN_PASSWORD})`);
+    console.log(`seeded admin + RD + ${org.areas.length} area mgrs + ${org.clusters.length} cluster officers + ${created} branch managers`);
+    console.log(`passwords: everyone '${DEMO_PASSWORD}', admin '${ADMIN_PASSWORD}'`);
   }
 
   if (withDemo) {
