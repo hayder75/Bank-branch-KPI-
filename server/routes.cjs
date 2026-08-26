@@ -8,6 +8,14 @@ const { hashPassword, verifyPassword, issueToken, authRequired, roleRequired } =
 const router = express.Router();
 
 // ---------- row mappers (snake_case DB -> camelCase app) ----------
+// pg returns DATE cols as Date objects serialized with T00:00:00.000Z — strip to YYYY-MM-DD
+const iso10 = (v) => {
+  if (!v) return v;
+  const s = typeof v === 'string' ? v : new Date(v).toISOString();
+  return s.slice(0, 10);
+};
+
+
 const mapUser = u => ({
   id: u.id, username: u.username, fullName: u.full_name, email: u.email, role: u.role,
   assignedAreaId: u.assigned_area_id, assignedClusterId: u.assigned_cluster_id,
@@ -19,15 +27,15 @@ const mapBranch = b => ({ id: b.id, code: b.code || '', name: b.name, areaId: b.
 const mapKpi = k => ({ id: k.id, code: k.code, name: k.name, category: k.category, unit: k.unit, calculationType: k.calculation_type, requiresDailyEntry: k.requires_daily_entry, displayOrder: k.display_order, isActive: k.is_active, description: k.description || '', isCurrency: k.is_currency });
 const mapPlan = p => ({
   id: p.id, branchId: p.branch_id, kpiId: p.kpi_id, periodType: p.period_type,
-  startDate: p.start_date, endDate: p.end_date,
+  startDate: iso10(p.start_date), endDate: iso10(p.end_date),
   totalPromised: Number(p.total_promised), workingDayCount: p.working_day_count,
   dailyTarget: Number(p.daily_target), status: derivePlanStatus(p),
   submittedByUserId: p.submitted_by_user_id, submittedByName: p.submitted_by_name || '',
   createdAt: p.created_at,
 });
-const mapActual = a => ({ id: a.id, date: a.date, branchId: a.branch_id, kpiId: a.kpi_id, amount: Number(a.amount), uploadId: a.upload_id });
-const mapUpload = u => ({ id: u.id, fileName: u.file_name, businessDate: u.business_date, uploadedByUserId: u.uploaded_by_user_id, uploadedByName: u.uploaded_by_name || '', uploadedAt: u.uploaded_at, rowsTotal: u.rows_total, rowsAccepted: u.rows_accepted, rowsRejected: u.rows_rejected });
-const mapNote = n => ({ id: n.id, commitmentId: n.plan_id, authorUserId: n.author_user_id, authorName: n.author_name || '', authorRole: n.author_role || '', noteType: n.note_type, entryDate: n.entry_date, content: n.content, createdAt: n.created_at });
+const mapActual = a => ({ id: a.id, date: iso10(a.date), branchId: a.branch_id, kpiId: a.kpi_id, amount: Number(a.amount), uploadId: a.upload_id });
+const mapUpload = u => ({ id: u.id, fileName: u.file_name, uploadedByUserId: u.uploaded_by_user_id, uploadedByName: u.uploaded_by_name || '', businessDate: iso10(u.business_date), uploadedAt: u.uploaded_at, rowsTotal: u.rows_total, rowsAccepted: u.rows_accepted, rowsRejected: u.rows_rejected });
+const mapNote = n => ({ id: n.id, commitmentId: n.plan_id, authorUserId: n.author_user_id, authorName: n.author_name || '', authorRole: n.author_role || '', noteType: n.note_type, entryDate: iso10(n.entry_date), content: n.content, createdAt: n.created_at });
 const mapHistory = h => ({ id: h.id, commitmentId: h.plan_id, oldValue: Number(h.old_value), newValue: Number(h.new_value), changedByUserId: h.changed_by_user_id, changedByName: h.changed_by_name || '', reason: h.reason || '', createdAt: h.created_at });
 const mapAudit = l => ({ id: l.id, userId: l.user_id, userName: l.user_name || '', userRole: l.user_role || '', action: l.action, entityType: l.entity_type, entityId: l.entity_id, details: l.details || '', oldState: l.old_state, newState: l.new_state, ipAddress: l.ip_address || '', createdAt: l.created_at });
 

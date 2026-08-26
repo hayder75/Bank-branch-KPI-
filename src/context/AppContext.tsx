@@ -186,6 +186,11 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   };
 
   const applyBootstrap = (data: any) => {
+    // Defensive: normalize any date that arrives with a time component
+    const d10 = (v: any) => (typeof v === 'string' ? v.slice(0, 10) : v);
+    data.promisePlans = (data.promisePlans || []).map((p: any) => ({ ...p, startDate: d10(p.startDate), endDate: d10(p.endDate) }));
+    data.cbsActuals = (data.cbsActuals || []).map((a: any) => ({ ...a, date: d10(a.date) }));
+    data.cbsUploads = (data.cbsUploads || []).map((u: any) => ({ ...u, businessDate: d10(u.businessDate) }));
     setCurrentUser(data.user);
     setAllUsers(data.users);
     setAreas(data.areas);
@@ -245,6 +250,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       persistSession(data.user, data.token);
       setIsAuthenticated(true);
       setDataReady(false); // triggers bootstrap effect
+      setPromiseAnchorDateState(todayISO());
+      try { localStorage.removeItem('kpi_anchor'); } catch {}
       showToast(`Welcome back, ${data.user.fullName}!`, 'success');
       return true;
     } catch (e: any) {
