@@ -483,30 +483,92 @@ router.post('/users', roleRequired('ADMIN', 'SUPER_ADMIN'), async (req, res) => 
 
 router.patch('/users/:id', roleRequired('ADMIN', 'SUPER_ADMIN'), async (req, res) => {
   const id = parseInt(req.params.id, 10);
-  const { isActive, password, fullName, phone } = req.body || {};
+  const { isActive, password, fullName, phone, username, email } = req.body || {};
   const client = await pool.connect();
   try {
     const cur = await client.query(`SELECT * FROM users WHERE id=$1`, [id]);
     if (!cur.rows[0]) return res.status(404).json({ error: 'User not found' });
-    if (cur.rows[0].role === 'SUPER_ADMIN' && isActive === false) {
+    const before = cur.rows[0];
+    if (before.role === 'SUPER_ADMIN' && isActive === false) {
       return res.status(400).json({ error: 'Cannot deactivate the super admin' });
     }
+
+    // uniqueness checks for the mutable identity fields
+    if (username && String(username).trim().toLowerCase() !== before.username.toLowerCase()) {
+      const u = String(username).trim();
+      if (!/^[\w.-]+$/.test(u)) return res.status(400).json({ error: 'Username can only contain letters, numbers, dots, dashes' });
+      const dup = await client.query(`SELECT id FROM users WHERE LOWER(username)=LOWER($1) AND id<>$2`, [u, id]);
+      if (dup.rows.length) return res.status(409).json({ error: 'Username already taken' });
+    }
+    if (email && String(email).trim().toLowerCase() !== before.email.toLowerCase()) {
+      const e = String(email).trim();
+      const dup = await client.query(`SELECT id FROM users WHERE LOWER(email)=LOWER($1) AND id<>$2`, [e, id]);
+      if (dup.rows.length) return res.status(409).json({ error: 'Email already in use' });
+    }
+
     const upd = await client.query(
       `UPDATE users SET
         is_active = COALESCE($1, is_active),
         password_hash = COALESCE($2, password_hash),
         full_name = COALESCE($3, full_name),
-        phone = COALESCE($4, phone)
-       WHERE id=$5 RETURNING *`,
+        phone = COALESCE($4, phone),
+        username = COALESCE($5, username),
+        email = COALESCE($6, email)
+       WHERE id=$7 RETURNING *`,
       [typeof isActive === 'boolean' ? isActive : null,
        password ? hashPassword(String(password)) : null,
-       fullName || null, phone || null, id]
+       fullName ? String(fullName).trim() : null,
+       phone !== undefined ? String(phone).trim() : null,
+       username ? String(username).trim() : null,
+       email ? String(email).trim() : null,
+       id]
     );
+    const after = upd.rows[0];
+
+    // keep the denormalized branch manager name in sync
+    if (after.role === 'BRANCH_MANAGER' && before.full_name !== after.full_name) {
+      await client.query(`UPDATE branches SET manager_name=$1 WHERE manager_user_id=$2`, [after.full_name, after.id]);
+    }
+
+    const changes = [];
+    if (before.full_name !== after.full_name) changes.push(`name "${before.full_name}" → "${after.full_name}"`);
+    if (before.username !== after.username) changes.push(`username @${before.username} → @${after.username}`);
+    if (before.email !== after.email) changes.push(`email ${before.email} → ${after.email}`);
+    if (typeof isActive === 'boolean' && before.is_active !== after.is_active) changes.push(`active=${after.is_active}`);
+    if (password) changes.push('password reset');
+
     await audit(client, req, 'USER_UPDATED', 'users', id,
-      `Updated account @${cur.rows[0].username}${isActive !== undefined ? ` (active=${isActive})` : ''}${password ? ' (password reset)' : ''}`);
-    res.json({ user: mapUser(upd.rows[0]) });
+      `Updated account @${after.username}${changes.length ? ': ' + changes.join(', ') : ''}`);
+    res.json({ user: mapUser(after) });
   } catch (e) {
     console.error('users/update', e);
+    res.status(500).json({ error: 'Server error' });
+  } finally {
+    client.release();
+  }
+});
+
+// Delete a user account (Admin) — unlinks their area/cluster/branch assignment first
+router.delete('/users/:id', roleRequired('ADMIN', 'SUPER_ADMIN'), async (req, res) => {
+  const id = parseInt(req.params.id, 10);
+  const client = await pool.connect();
+  try {
+    const cur = await client.query(`SELECT * FROM users WHERE id=$1`, [id]);
+    const u = cur.rows[0];
+    if (!u) return res.status(404).json({ error: 'User not found' });
+    if (u.id === req.userId) return res.status(400).json({ error: 'You cannot delete your own account' });
+    if (u.role === 'SUPER_ADMIN') return res.status(400).json({ error: 'Cannot delete the super admin' });
+
+    await client.query(`UPDATE areas SET manager_user_id=NULL WHERE manager_user_id=$1`, [id]);
+    await client.query(`UPDATE clusters SET officer_user_id=NULL WHERE officer_user_id=$1`, [id]);
+    await client.query(`UPDATE branches SET manager_user_id=NULL, manager_name='' WHERE manager_user_id=$1`, [id]);
+
+    await client.query(`DELETE FROM users WHERE id=$1`, [id]);
+    await audit(client, req, 'USER_DELETED', 'users', id,
+      `Deleted ${u.role} "${u.full_name}" (@${u.username}) — assignment freed for reassignment`);
+    res.json({ ok: true });
+  } catch (e) {
+    console.error('users/delete', e);
     res.status(500).json({ error: 'Server error' });
   } finally {
     client.release();

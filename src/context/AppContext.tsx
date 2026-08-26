@@ -36,7 +36,8 @@ interface AppContextType {
   switchRole: (role: UserRole, targetId?: number) => void;
   allUsers: User[];
   addUser: (input: { username: string; fullName: string; email: string; password: string; role: UserRole; phone?: string; assignedAreaId?: number | null; assignedClusterId?: number | null; assignedBranchId?: number | null }) => Promise<boolean>;
-  updateUser: (id: number, patch: { isActive?: boolean; password?: string; fullName?: string; phone?: string }) => Promise<void>;
+  updateUser: (id: number, patch: { isActive?: boolean; password?: string; fullName?: string; phone?: string; username?: string; email?: string }) => Promise<void>;
+  deleteUser: (id: number) => Promise<boolean>;
 
   // Org hierarchy
   areas: Area[];
@@ -470,14 +471,34 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     }
   };
 
-  const updateUser = async (id: number, patch: { isActive?: boolean; password?: string; fullName?: string; phone?: string }) => {
+  const updateUser = async (id: number, patch: { isActive?: boolean; password?: string; fullName?: string; phone?: string; username?: string; email?: string }) => {
     try {
       const data = await apiFetch(`/users/${id}`, { method: 'PATCH', body: JSON.stringify(patch) });
       setAllUsers(prev => prev.map(u => (u.id === id ? data.user : u)));
       if (currentUser.id === id) setCurrentUser(data.user);
+      // keep branch manager names in sync across the app
+      if (data.user.role === 'BRANCH_MANAGER' && patch.fullName) {
+        setBranches(prev => prev.map(b => (b.managerUserId === id ? { ...b, managerName: data.user.fullName } : b)));
+      }
       showToast('Account updated.', 'success');
     } catch (e: any) {
       showToast(e.message, 'warning');
+    }
+  };
+
+  const deleteUser = async (id: number): Promise<boolean> => {
+    try {
+      await apiFetch(`/users/${id}`, { method: 'DELETE' });
+      setAllUsers(prev => prev.filter(u => u.id !== id));
+      // free the branch/area/cluster locally too
+      setBranches(prev => prev.map(b => (b.managerUserId === id ? { ...b, managerUserId: undefined, managerName: '' } : b)));
+      setAreas(prev => prev.map(a => (a.managerUserId === id ? { ...a, managerUserId: undefined } : a)));
+      setClusters(prev => prev.map(c => (c.officerUserId === id ? { ...c, officerUserId: undefined } : c)));
+      showToast('Account deleted — their assignment is now free.', 'success');
+      return true;
+    } catch (e: any) {
+      showToast(e.message, 'warning');
+      return false;
     }
   };
 
@@ -622,6 +643,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         allUsers,
         addUser,
         updateUser,
+        deleteUser,
         areas,
         clusters,
         branches,
