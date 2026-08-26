@@ -27,7 +27,6 @@ import { RoleInfoModal } from './RoleInfoModal';
 export const Header: React.FC = () => {
   const { 
     currentUser, 
-    activePeriod, 
     activeTab, 
     setActiveTab, 
     isMobileSimulator, 

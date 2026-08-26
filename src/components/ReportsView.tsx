@@ -7,9 +7,17 @@ import {
 } from 'lucide-react';
 import { useApp } from '../context/AppContext';
 import { exportToCsv, formatValue, getStatusBadgeInfo } from '../utils/calculations';
+import { resolvePeriodRange, workingDaysBetween } from '../utils/promiseEngine';
 
 export const ReportsView: React.FC = () => {
-  const { promiseKpiRecords, branches, kpis, areas, activePeriod, currentUser } = useApp();
+  const { promiseKpiRecords, branches, kpis, areas, currentUser, promiseAnchorDate, promiseWindowType } = useApp();
+
+  // Reporting window label derived from the live promise window
+  const activePeriodLabel = useMemo(() => {
+    const range = resolvePeriodRange(promiseAnchorDate, promiseWindowType);
+    const wd = workingDaysBetween(range.startDate, range.endDate).length;
+    return `${promiseWindowType === 'WEEKLY' ? 'Week' : 'Month'} ${range.startDate} → ${range.endDate} (${wd} working days, Sundays excluded)`;
+  }, [promiseAnchorDate, promiseWindowType]);
 
   const [selectedKpiId, setSelectedKpiId] = useState<number>(1);
   const [selectedAreaId, setSelectedAreaId] = useState<string>('ALL');
@@ -80,7 +88,7 @@ export const ReportsView: React.FC = () => {
       Target_Gap: r.gap,
       Status: r.status,
       Notes_Count: r.notes.length,
-      Period: activePeriod.label,
+      Period: activePeriodLabel,
     }));
 
     const scopePrefix = isBranchPersonnel
@@ -91,7 +99,7 @@ export const ReportsView: React.FC = () => {
       ? `Area_${currentUser.assignedAreaId}`
       : 'Regional';
 
-    exportToCsv(exportData, `${scopePrefix}_KPI_Report_${activeKpi.code}_Week34`);
+    exportToCsv(exportData, `${scopePrefix}_KPI_Report_${activeKpi.code}_${promiseAnchorDate}`);
   };
 
   const handlePrint = () => {
@@ -99,12 +107,12 @@ export const ReportsView: React.FC = () => {
   };
 
   const scopeLabel = isBranchPersonnel
-    ? `Authorized branch report for ${assignedBranch.name} (${assignedBranch.code}) · ${activePeriod.label}`
+    ? `Authorized branch report for ${assignedBranch.name} (${assignedBranch.code}) · ${activePeriodLabel}`
     : isClusterOfficer
-    ? `Cluster ${currentUser.assignedClusterId} report (${reportRecords.length} assigned branches) · ${activePeriod.label}`
+    ? `Cluster ${currentUser.assignedClusterId} report (${reportRecords.length} assigned branches) · ${activePeriodLabel}`
     : isAreaManager
-    ? `Area ${currentUser.assignedAreaId} report (${reportRecords.length} assigned branches) · ${activePeriod.label}`
-    : `Full consolidated performance table across 100 branches for ${activePeriod.label}.`;
+    ? `Area ${currentUser.assignedAreaId} report (${reportRecords.length} assigned branches) · ${activePeriodLabel}`
+    : `Full consolidated performance table for ${activePeriodLabel}.`;
 
   return (
     <div className="space-y-5 w-full pb-12">
