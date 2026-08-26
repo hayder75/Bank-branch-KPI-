@@ -16,7 +16,7 @@ const pool = new Pool({
   database: process.env.PGDATABASE || 'branch_kpi',
 });
 
-const DEMO_PASSWORD = 'bank123';
+const DEMO_PASSWORD = '1234';
 const ADMIN_PASSWORD = process.env.ADMIN_PASSWORD || 'admin123';
 
 // date helpers
