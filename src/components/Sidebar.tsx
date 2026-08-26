@@ -49,6 +49,7 @@ export const Sidebar: React.FC<SidebarProps> = ({ isMobileOpen, setIsMobileOpen 
   const [isCollapsed, setIsCollapsed] = useState(false);
   const [isRoleModalOpen, setIsRoleModalOpen] = useState(false);
   const [isPasswordModalOpen, setIsPasswordModalOpen] = useState(false);
+  const [isDemoMenuOpen, setIsDemoMenuOpen] = useState(false);
 
   const currentRoleConfig = getRoleConfig(currentUser.role);
   const isSystemAdmin = currentUser.role === 'ADMIN' || currentUser.role === 'SUPER_ADMIN';
@@ -253,15 +254,41 @@ export const Sidebar: React.FC<SidebarProps> = ({ isMobileOpen, setIsMobileOpen 
                 {!isCollapsed && <span className="truncate">Role Matrix</span>}
               </button>
 
-              <button
-                id="sidebar-reset-demo-btn"
-                onClick={resetDemoData}
-                className="w-full flex items-center gap-3 px-3.5 py-3 rounded-lg text-[15px] text-slate-900 dark:text-slate-100 hover:text-rose-600 hover:bg-rose-50 border border-transparent transition cursor-pointer"
-                title="Reset sample data (Admin only)"
-              >
-                <RotateCcw className="w-5 h-5 text-slate-500 shrink-0" />
-                {!isCollapsed && <span className="truncate">Reset Sample Data</span>}
-              </button>
+              <div className="space-y-0.5">
+                <button
+                  id="sidebar-reset-demo-btn"
+                  onClick={() => setIsDemoMenuOpen(v => !v)}
+                  className={`w-full flex items-center gap-3 px-3.5 py-3 rounded-lg text-[15px] transition cursor-pointer text-left ${
+                    isDemoMenuOpen
+                      ? 'bg-white text-slate-900 dark:text-slate-100 font-bold border border-slate-200 shadow-card'
+                      : 'text-slate-900 dark:text-slate-100 hover:bg-slate-100/70 border border-transparent font-semibold'
+                  }`}
+                  title="Demo data options (Admin only)"
+                >
+                  <RotateCcw className={`w-5 h-5 shrink-0 ${isDemoMenuOpen ? 'text-rose-500' : 'text-slate-500'}`} />
+                  {!isCollapsed && (
+                    <>
+                      <span className="flex-1 truncate">Demo Data</span>
+                      <ChevronDown className={`w-4 h-4 shrink-0 transition-transform ${isDemoMenuOpen ? 'rotate-180 text-slate-400' : 'text-slate-400'}`} />
+                    </>
+                  )}
+                </button>
+
+                {isDemoMenuOpen && !isCollapsed && (
+                  <div className="ml-7 mr-2 mb-1 p-3 rounded-lg bg-slate-50 dark:bg-slate-800/60 border border-slate-200/70 dark:border-slate-700 space-y-2 animate-in slide-in-from-top-1 duration-150">
+                    <p className="text-[10px] leading-relaxed text-slate-500 dark:text-slate-400">
+                      Clears every promise, CBS figure, note and revision from the database. Branches, users and KPIs stay untouched.
+                    </p>
+                    <button
+                      onClick={resetDemoData}
+                      className="w-full h-8 rounded-md bg-rose-600 hover:bg-rose-700 text-white text-[11px] font-bold transition cursor-pointer inline-flex items-center justify-center gap-1.5"
+                    >
+                      <RotateCcw className="w-3 h-3" />
+                      Clear All Demo Data
+                    </button>
+                  </div>
+                )}
+              </div>
             </div>
           </>
         )}
