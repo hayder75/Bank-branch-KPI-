@@ -22,7 +22,7 @@ async function main() {
     app.use(express.static(DIST, { maxAge: '1y', index: false }));
     app.get('*', (req, res) => {
       if (req.path.startsWith('/api/')) return res.status(404).json({ error: 'Not found' });
-      res.setHeader('Cache-Control', 'no-cache');
+      res.setHeader('Cache-Control', 'no-store, must-revalidate');
       res.sendFile(path.join(DIST, 'index.html'));
     });
   }

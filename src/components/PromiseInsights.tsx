@@ -211,13 +211,13 @@ export const PromiseInsights: React.FC<PromiseInsightsProps> = ({ fixedBranchId 
       {/* Key numbers — colored by health */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-2">
         <div className="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 p-3">
-          <p className="text-[10px] font-bold uppercase tracking-wide text-slate-400 flex items-center gap-1"><Target className="w-3 h-3" />Promised</p>
-          <p className="text-lg sm:text-xl font-extrabold text-slate-900 dark:text-white mt-0.5 tabular-nums">{formatETB(stats.promised)}</p>
+          <p className="text-[10px] font-bold uppercase tracking-wide text-slate-700 dark:text-slate-200 flex items-center gap-1"><Target className="w-3 h-3" />Promised</p>
+          <p className="text-lg sm:text-xl font-extrabold text-black dark:text-white mt-0.5 tabular-nums">{formatETB(stats.promised)}</p>
           <p className="text-[10px] text-slate-400">{stats.ahead + stats.behind} promise{stats.ahead + stats.behind !== 1 ? 's' : ''}</p>
         </div>
         <div className="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 p-3">
-          <p className="text-[10px] font-bold uppercase tracking-wide text-slate-400">Collected</p>
-          <p className={`text-lg sm:text-xl font-extrabold mt-0.5 tabular-nums ${paceColor(overallVariance).text}`}>{formatETB(stats.collected)}</p>
+          <p className="text-[10px] font-bold uppercase tracking-wide text-slate-700 dark:text-slate-200">Collected (CBS)</p>
+          <p className="text-lg sm:text-xl font-extrabold text-black dark:text-white mt-0.5 tabular-nums">{formatETB(stats.collected)}</p>
           <p className={`text-[10px] font-semibold ${paceColor(overallVariance).text}`}>
             {stats.achievement.toFixed(0)}% vs {stats.pace.toFixed(0)}% pace
           </p>
