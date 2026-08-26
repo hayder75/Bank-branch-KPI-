@@ -99,7 +99,7 @@ export const TopNavbar: React.FC<TopNavbarProps> = ({ onOpenMobileSidebar }) => 
             id="header-period-select"
             value={selectedPeriodId}
             onChange={(e) => setSelectedPeriodId(parseInt(e.target.value, 10))}
-            className="hidden sm:block h-10 bg-slate-50 dark:bg-slate-800 border border-transparent dark:border-slate-700 rounded-lg px-2.5 text-xs font-semibold text-slate-700 dark:text-slate-200 focus:outline-none focus:border-slate-300 dark:focus:border-slate-600 cursor-pointer hover:bg-slate-100 dark:hover:bg-slate-700 transition"
+            className="hidden sm:block h-11 bg-slate-50 dark:bg-slate-800 border border-transparent dark:border-slate-700 rounded-lg px-3 text-[13px] font-semibold text-slate-700 dark:text-slate-200 focus:outline-none focus:border-slate-300 dark:focus:border-slate-600 cursor-pointer hover:bg-slate-100 dark:hover:bg-slate-700 transition"
             aria-label="Reporting period"
           >
             {periods.map(p => (
@@ -114,11 +114,11 @@ export const TopNavbar: React.FC<TopNavbarProps> = ({ onOpenMobileSidebar }) => 
             id="theme-toggle-btn"
             type="button"
             onClick={toggleTheme}
-            className="w-10 h-10 flex items-center justify-center rounded-lg text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800 transition cursor-pointer"
+            className="w-11 h-11 flex items-center justify-center rounded-lg text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800 transition cursor-pointer"
             title={theme === 'dark' ? 'Switch to Light Mode' : 'Switch to Dark Mode'}
             aria-label={theme === 'dark' ? 'Switch to Light Mode' : 'Switch to Dark Mode'}
           >
-            {theme === 'dark' ? <Sun className="w-[18px] h-[18px]" /> : <Moon className="w-[18px] h-[18px]" />}
+            {theme === 'dark' ? <Sun className="w-5 h-5" /> : <Moon className="w-5 h-5" />}
           </button>
 
           <div className="hidden md:block w-px h-6 bg-slate-200 dark:bg-slate-700" />
@@ -140,7 +140,7 @@ export const TopNavbar: React.FC<TopNavbarProps> = ({ onOpenMobileSidebar }) => 
             className="w-10 h-10 flex items-center justify-center rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-slate-800 transition cursor-pointer"
             title="Sign Out"
           >
-            <LogOut className="w-[18px] h-[18px]" />
+            <LogOut className="w-5 h-5" />
           </button>
         </div>
       </div>

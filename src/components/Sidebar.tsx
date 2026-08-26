@@ -134,14 +134,14 @@ export const Sidebar: React.FC<SidebarProps> = ({ isMobileOpen, setIsMobileOpen 
         key={item.id}
         id={`sidebar-nav-${item.id}`}
         onClick={() => handleTabClick(item.id)}
-        className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm transition cursor-pointer text-left ${
+        className={`w-full flex items-center gap-3 px-3.5 py-3 rounded-lg text-[15px] transition cursor-pointer text-left ${
           isActive
-            ? 'bg-white text-slate-900 font-semibold border border-slate-200 shadow-card'
-            : 'text-slate-500 hover:text-slate-900 hover:bg-slate-100/70 border border-transparent'
+            ? 'bg-white text-slate-900 font-bold border border-slate-200 shadow-card'
+            : 'text-slate-900 dark:text-slate-100 hover:bg-slate-100/70 border border-transparent font-semibold'
         }`}
         title={item.label}
       >
-        <Icon className={`w-[18px] h-[18px] shrink-0 ${isActive ? 'text-slate-900' : 'text-slate-400'}`} />
+        <Icon className={`w-5 h-5 shrink-0 ${isActive ? 'text-slate-900 dark:text-slate-100' : 'text-slate-500 dark:text-slate-400'}`} />
         {!isCollapsed && <span className="truncate">{item.label}</span>}
       </button>
     );
@@ -206,7 +206,7 @@ export const Sidebar: React.FC<SidebarProps> = ({ isMobileOpen, setIsMobileOpen 
               id="sidebar-period-select"
               value={selectedPeriodId}
               onChange={(e) => setSelectedPeriodId(parseInt(e.target.value, 10))}
-              className="w-full bg-slate-50 border border-slate-200/80 rounded-lg px-3 py-2 text-xs font-semibold text-slate-700 focus:outline-none focus:border-slate-400 cursor-pointer appearance-none pr-8 hover:bg-slate-100/70 transition"
+              className="w-full bg-slate-50 border border-slate-200/80 rounded-lg px-3 py-2.5 text-[13px] font-semibold text-slate-700 focus:outline-none focus:border-slate-400 cursor-pointer appearance-none pr-8 hover:bg-slate-100/70 transition"
             >
               {periods.map(p => (
                 <option key={p.id} value={p.id}>
@@ -230,7 +230,7 @@ export const Sidebar: React.FC<SidebarProps> = ({ isMobileOpen, setIsMobileOpen 
       {/* Navigation */}
       <nav className="flex-1 overflow-y-auto px-3 pb-4">
         {!isCollapsed && (
-          <div className="px-3 pt-1 pb-2 text-[10px] font-bold tracking-[0.12em] text-slate-400 uppercase">
+          <div className="px-3 pt-1 pb-2 text-[11px] font-bold tracking-[0.12em] text-slate-500 dark:text-slate-400 uppercase">
             Main Menu
           </div>
         )}
@@ -239,7 +239,7 @@ export const Sidebar: React.FC<SidebarProps> = ({ isMobileOpen, setIsMobileOpen 
         </div>
 
         {!isCollapsed && (
-          <div className="px-3 pt-5 pb-2 text-[10px] font-bold tracking-[0.12em] text-slate-400 uppercase">
+          <div className="px-3 pt-5 pb-2 text-[11px] font-bold tracking-[0.12em] text-slate-500 dark:text-slate-400 uppercase">
             System
           </div>
         )}
@@ -252,7 +252,7 @@ export const Sidebar: React.FC<SidebarProps> = ({ isMobileOpen, setIsMobileOpen 
         {isSystemAdmin && (
           <>
             {!isCollapsed && (
-              <div className="px-3 pt-5 pb-2 text-[10px] font-bold tracking-[0.12em] text-slate-400 uppercase">
+              <div className="px-3 pt-5 pb-2 text-[11px] font-bold tracking-[0.12em] text-slate-500 dark:text-slate-400 uppercase">
                 Settings
               </div>
             )}
@@ -261,20 +261,20 @@ export const Sidebar: React.FC<SidebarProps> = ({ isMobileOpen, setIsMobileOpen 
               <button
                 id="sidebar-role-matrix-btn"
                 onClick={() => setIsRoleModalOpen(true)}
-                className="w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm text-slate-500 hover:text-slate-900 hover:bg-slate-100/70 border border-transparent transition cursor-pointer"
+                className="w-full flex items-center gap-3 px-3.5 py-3 rounded-lg text-[15px] text-slate-900 dark:text-slate-100 hover:bg-slate-100/70 border border-transparent transition cursor-pointer"
                 title="Role Permissions Matrix (Admin only)"
               >
-                <Layers className="w-[18px] h-[18px] text-slate-400 shrink-0" />
+                <Layers className="w-5 h-5 text-slate-500 shrink-0" />
                 {!isCollapsed && <span className="truncate">Role Matrix</span>}
               </button>
 
               <button
                 id="sidebar-reset-demo-btn"
                 onClick={resetDemoData}
-                className="w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm text-slate-500 hover:text-rose-600 hover:bg-rose-50 border border-transparent transition cursor-pointer"
+                className="w-full flex items-center gap-3 px-3.5 py-3 rounded-lg text-[15px] text-slate-900 dark:text-slate-100 hover:text-rose-600 hover:bg-rose-50 border border-transparent transition cursor-pointer"
                 title="Reset sample data (Admin only)"
               >
-                <RotateCcw className="w-[18px] h-[18px] text-slate-400 shrink-0" />
+                <RotateCcw className="w-5 h-5 text-slate-500 shrink-0" />
                 {!isCollapsed && <span className="truncate">Reset Sample Data</span>}
               </button>
             </div>
@@ -286,24 +286,24 @@ export const Sidebar: React.FC<SidebarProps> = ({ isMobileOpen, setIsMobileOpen 
       <div className={`p-3 border-t border-slate-100 shrink-0 ${isCollapsed ? 'flex flex-col items-center gap-2' : ''}`}>
         {!isCollapsed ? (
           <div className="flex items-center gap-2.5 bg-slate-50 rounded-xl p-2.5 border border-slate-100">
-            <span className="w-9 h-9 rounded-lg bg-slate-900 flex items-center justify-center text-white text-[11px] font-bold tracking-wide shrink-0">
+            <span className="w-10 h-10 rounded-lg bg-slate-900 flex items-center justify-center text-white text-xs font-bold tracking-wide shrink-0">
               {initials}
             </span>
             <div className="flex-1 min-w-0 leading-tight">
-              <div className="font-bold text-slate-900 text-xs truncate">
+              <div className="font-bold text-slate-900 text-sm truncate">
                 {currentUser.fullName}
               </div>
-              <div className="text-[10px] text-slate-400 truncate mt-0.5" title={currentRoleConfig.title}>
+              <div className="text-[11px] text-slate-400 truncate mt-0.5" title={currentRoleConfig.title}>
                 {currentRoleConfig.title}
               </div>
             </div>
             <button
               id="sidebar-logout-btn"
               onClick={logout}
-              className="p-1.5 rounded-md text-slate-400 hover:text-rose-600 hover:bg-white transition cursor-pointer shrink-0"
+              className="p-2 rounded-md text-slate-500 hover:text-rose-600 hover:bg-white transition cursor-pointer shrink-0"
               title="Sign Out / Switch Account"
             >
-              <LogOut className="w-4 h-4" />
+              <LogOut className="w-5 h-5" />
             </button>
           </div>
         ) : (
@@ -316,10 +316,10 @@ export const Sidebar: React.FC<SidebarProps> = ({ isMobileOpen, setIsMobileOpen 
             </div>
             <button
               onClick={logout}
-              className="p-1.5 rounded-md text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition cursor-pointer"
+              className="p-2 rounded-md text-slate-500 hover:text-rose-600 hover:bg-rose-50 transition cursor-pointer"
               title="Sign Out"
             >
-              <LogOut className="w-4 h-4" />
+              <LogOut className="w-5 h-5" />
             </button>
           </>
         )}
