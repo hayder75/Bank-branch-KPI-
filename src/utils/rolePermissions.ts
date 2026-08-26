@@ -7,8 +7,8 @@ export interface RolePermissionConfig {
   description: string;
   badgeClass: string;
   accentColor: string;
-  allowedTabs: ('dashboard' | 'branch-portal' | 'supervisor-portal' | 'promise-calendar' | 'promise-tracker' | 'upload-cbs' | 'reports' | 'admin-panel' | 'audit-trail')[];
-  defaultTab: 'dashboard' | 'branch-portal' | 'supervisor-portal' | 'promise-calendar' | 'promise-tracker' | 'upload-cbs' | 'reports' | 'admin-panel' | 'audit-trail';
+  allowedTabs: ('dashboard' | 'branch-portal' | 'supervisor-portal' | 'promise-calendar' | 'promise-tracker' | 'upload-cbs' | 'admin-users' | 'reports' | 'admin-panel' | 'audit-trail')[];
+  defaultTab: 'dashboard' | 'branch-portal' | 'supervisor-portal' | 'promise-calendar' | 'promise-tracker' | 'upload-cbs' | 'admin-users' | 'reports' | 'admin-panel' | 'audit-trail';
   canManageHierarchy: boolean;
   canConfigureKpis: boolean;
   canLockPeriods: boolean;
@@ -35,7 +35,7 @@ export const ROLE_PERMISSIONS: Record<string, RolePermissionConfig> = {
     description: 'Complete system control over master KPI catalog, reporting week lockouts, organization hierarchy (3 Areas / 100 Branches), status threshold benchmarks, and cryptographic audit trails.',
     badgeClass: 'bg-purple-100 text-purple-800 border-purple-200 dark:bg-purple-950/50 dark:text-purple-300 dark:border-purple-800',
     accentColor: 'text-purple-600 dark:text-purple-400',
-    allowedTabs: ['dashboard', 'branch-portal', 'supervisor-portal', 'promise-calendar', 'promise-tracker', 'upload-cbs', 'reports', 'admin-panel', 'audit-trail'],
+    allowedTabs: ['dashboard', 'branch-portal', 'supervisor-portal', 'promise-calendar', 'promise-tracker', 'upload-cbs', 'admin-users', 'reports', 'admin-panel', 'audit-trail'],
     defaultTab: 'admin-panel',
     canManageHierarchy: true,
     canConfigureKpis: true,
@@ -61,7 +61,7 @@ export const ROLE_PERMISSIONS: Record<string, RolePermissionConfig> = {
     description: 'Complete system control over master KPI catalog, reporting week lockouts, organization hierarchy (3 Areas / 100 Branches), status threshold benchmarks, and cryptographic audit trails.',
     badgeClass: 'bg-purple-100 text-purple-800 border-purple-200 dark:bg-purple-950/50 dark:text-purple-300 dark:border-purple-800',
     accentColor: 'text-purple-600 dark:text-purple-400',
-    allowedTabs: ['dashboard', 'branch-portal', 'supervisor-portal', 'promise-calendar', 'promise-tracker', 'upload-cbs', 'reports', 'admin-panel', 'audit-trail'],
+    allowedTabs: ['dashboard', 'branch-portal', 'supervisor-portal', 'promise-calendar', 'promise-tracker', 'upload-cbs', 'admin-users', 'reports', 'admin-panel', 'audit-trail'],
     defaultTab: 'admin-panel',
     canManageHierarchy: true,
     canConfigureKpis: true,

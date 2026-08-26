@@ -12,6 +12,7 @@ import {
   CloudUpload,
   LogOut,
   KeyRound,
+  UserCog,
   Layers,
   ChevronLeft,
   ChevronRight,
@@ -229,6 +230,19 @@ export const Sidebar: React.FC<SidebarProps> = ({ isMobileOpen, setIsMobileOpen 
             )}
             {isCollapsed && <div className="border-t border-slate-100 my-3 mx-2" />}
             <div className="space-y-1">
+              <button
+                onClick={() => handleTabClick('admin-users')}
+                className={`w-full flex items-center gap-3 px-3.5 py-3 rounded-lg text-[15px] transition cursor-pointer text-left ${
+                  activeTab === 'admin-users'
+                    ? 'bg-white text-slate-900 font-bold border border-slate-200 shadow-card'
+                    : 'text-slate-900 dark:text-slate-100 hover:bg-slate-100/70 border border-transparent font-semibold'
+                }`}
+                title="Create users, reset passwords"
+              >
+                <UserCog className="w-5 h-5 text-slate-500 shrink-0" />
+                {!isCollapsed && <span className="truncate">Users & Passwords</span>}
+              </button>
+
               <button
                 id="sidebar-role-matrix-btn"
                 onClick={() => setIsRoleModalOpen(true)}

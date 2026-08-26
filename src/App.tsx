@@ -104,6 +104,8 @@ const MainContent: React.FC = () => {
         return <SupervisorView />;
       case 'admin-panel':
         return <AdminView />;
+      case 'admin-users':
+        return <AdminView initialSubTab="USERS" />;
       case 'promise-calendar':
         return <PromiseCalendarView />;
       case 'upload-cbs':

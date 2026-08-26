@@ -1,13 +1,15 @@
-import React from 'react';
+import React, { useState } from 'react';
 import {
   Menu,
   Sun,
   Moon,
   LogOut,
   Search,
-  LayoutGrid
+  LayoutGrid,
+  KeyRound
 } from 'lucide-react';
 import { useApp } from '../context/AppContext';
+import { ChangePasswordModal } from './ChangePasswordModal';
 import { getRoleConfig } from '../utils/rolePermissions';
 
 interface TopNavbarProps {
@@ -23,6 +25,8 @@ export const TopNavbar: React.FC<TopNavbarProps> = ({ onOpenMobileSidebar }) => 
     toggleTheme,
     logout
   } = useApp();
+
+  const [isPwModalOpen, setIsPwModalOpen] = useState(false);
 
   const getTabTitle = () => {
     switch (activeTab) {
@@ -118,7 +122,16 @@ export const TopNavbar: React.FC<TopNavbarProps> = ({ onOpenMobileSidebar }) => 
             </span>
           </div>
 
-          <button
+                      <button
+              type="button"
+              onClick={() => setIsPwModalOpen(true)}
+              className="w-11 h-11 flex items-center justify-center rounded-lg text-slate-500 dark:text-slate-400 hover:text-blue-600 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800 transition cursor-pointer"
+              title="Change my password"
+              aria-label="Change my password"
+            >
+              <KeyRound className="w-5 h-5" />
+            </button>
+<button
             id="topbar-logout-btn"
             onClick={logout}
             className="w-10 h-10 flex items-center justify-center rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-slate-800 transition cursor-pointer"
@@ -128,6 +141,9 @@ export const TopNavbar: React.FC<TopNavbarProps> = ({ onOpenMobileSidebar }) => 
           </button>
         </div>
       </div>
-    </header>
+          {isPwModalOpen && (
+        <ChangePasswordModal onClose={() => setIsPwModalOpen(false)} />
+      )}
+  </header>
   );
 };

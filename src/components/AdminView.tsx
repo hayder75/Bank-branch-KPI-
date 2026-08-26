@@ -15,7 +15,7 @@ import { UserManagement } from './UserManagement';
 import { KpiCategory, KpiUnit, KpiCalculationType } from '../types';
 import { RoleInfoModal } from './RoleInfoModal';
 
-export const AdminView: React.FC = () => {
+export const AdminView: React.FC<{ initialSubTab?: 'KPIS' | 'ORGANIZATION' | 'USERS' | 'THRESHOLDS' | 'ROLES_USERS' }> = ({ initialSubTab }) => {
   const {
     areas,
     clusters,
@@ -30,7 +30,7 @@ export const AdminView: React.FC = () => {
     resetDemoData,
   } = useApp();
 
-  const [activeSubTab, setActiveSubTab] = useState<'KPIS' | 'ORGANIZATION' | 'USERS' | 'THRESHOLDS' | 'ROLES_USERS'>('KPIS');
+  const [activeSubTab, setActiveSubTab] = useState<'KPIS' | 'ORGANIZATION' | 'USERS' | 'THRESHOLDS' | 'ROLES_USERS'>(initialSubTab || 'KPIS');
   const [isRoleModalOpen, setIsRoleModalOpen] = useState(false);
 
   // Strict role check
