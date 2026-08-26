@@ -1,9 +1,9 @@
 const express = require('express');
-const { pool } = require('./db');
+const { pool } = require('./db.cjs');
 const {
   todayISO, resolvePeriodRange, workingDaysBetween, derivePlanStatus, roundMoney,
-} = require('./util');
-const { hashPassword, verifyPassword, issueToken, authRequired, roleRequired } = require('./auth');
+} = require('./util.cjs');
+const { hashPassword, verifyPassword, issueToken, authRequired, roleRequired } = require('./auth.cjs');
 
 const router = express.Router();
 

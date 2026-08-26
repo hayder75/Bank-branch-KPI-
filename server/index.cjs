@@ -2,8 +2,8 @@ require('dotenv').config();
 const express = require('express');
 const path = require('path');
 const fs = require('fs');
-const { initSchema, pool } = require('./db');
-const routes = require('./routes');
+const { initSchema, pool } = require('./db.cjs');
+const routes = require('./routes.cjs');
 
 const PORT = parseInt(process.env.PORT || '4500', 10);
 const DIST = path.join(__dirname, '..', 'dist');
