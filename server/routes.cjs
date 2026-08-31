@@ -1727,4 +1727,600 @@ router.get('/dashboard/regional', roleRequired('REGIONAL_DIRECTOR', 'ADMIN', 'SU
   }
 });
 
+// ================= PLAN CASCADE =================
+
+function cascadePeriodLabel(pt, start, end) {
+  const labels = {
+    ANNUAL: `Annual ${new Date(start).getFullYear()}`,
+    H1: `H1 ${new Date(start).getFullYear()} (Jan–Jun)`,
+    H2: `H2 ${new Date(start).getFullYear()} (Jul–Dec)`,
+    Q1: `Q1 ${new Date(start).getFullYear()} (Jan–Mar)`,
+    Q2: `Q2 ${new Date(start).getFullYear()} (Apr–Jun)`,
+    Q3: `Q3 ${new Date(start).getFullYear()} (Jul–Sep)`,
+    Q4: `Q4 ${new Date(start).getFullYear()} (Oct–Dec)`,
+    CUSTOM: `Custom (${start} – ${end})`,
+  };
+  return labels[pt] || `${pt} (${start} – ${end})`;
+}
+
+function cascadeStatus(pct) {
+  if (!pct || pct <= 0) return 'NO_DATA';
+  if (pct >= 100) return 'EXCEEDED';
+  if (pct >= 90) return 'ON_TRACK';
+  if (pct >= 70) return 'AT_RISK';
+  return 'BEHIND_TARGET';
+}
+
+function getCascadeDates(periodType) {
+  const year = new Date().getFullYear();
+  const dates = {
+    ANNUAL:   { start: `${year}-01-01`, end: `${year}-12-31` },
+    H1:       { start: `${year}-01-01`, end: `${year}-06-30` },
+    H2:       { start: `${year}-07-01`, end: `${year}-12-31` },
+    Q1:       { start: `${year}-01-01`, end: `${year}-03-31` },
+    Q2:       { start: `${year}-04-01`, end: `${year}-06-30` },
+    Q3:       { start: `${year}-07-01`, end: `${year}-09-30` },
+    Q4:       { start: `${year}-10-01`, end: `${year}-12-31` },
+  };
+  return dates[periodType] || dates.ANNUAL;
+}
+
+// Get CBS closing balance for a branch on or before a date (cumulative balance model)
+async function getClosingBalance(client, branchId, kpiId, onOrBefore) {
+  const r = await client.query(
+    `SELECT amount FROM cbs_actuals WHERE branch_id=$1 AND kpi_id=$2 AND date <= $3 ORDER BY date DESC LIMIT 1`,
+    [branchId, kpiId, onOrBefore]
+  );
+  return r.rows[0] ? Number(r.rows[0].amount) : 0;
+}
+
+// Get CBS balance on the day just before a date
+async function getBalanceBefore(client, branchId, kpiId, beforeDate) {
+  const r = await client.query(
+    `SELECT amount FROM cbs_actuals WHERE branch_id=$1 AND kpi_id=$2 AND date < $3 ORDER BY date DESC LIMIT 1`,
+    [branchId, kpiId, beforeDate]
+  );
+  return r.rows[0] ? Number(r.rows[0].amount) : 0;
+}
+
+// Get June 30 baseline for a branch
+async function getJuneBaseline(client, branchId) {
+  const r = await client.query(
+    `SELECT balance FROM branch_june_baseline WHERE branch_id=$1 AND kpi_id IS NULL AND as_of='2026-06-30'`,
+    [branchId]
+  );
+  return r.rows[0] ? Number(r.rows[0].balance) : 0;
+}
+
+const mapRegionalAlloc = a => ({
+  id: a.id, fromUserId: a.from_user_id, toAreaId: a.to_area_id, areaName: a.area_name || '',
+  periodType: a.period_type, startDate: iso10(a.start_date), endDate: iso10(a.end_date),
+  totalAllocated: Number(a.total_allocated), kpiId: a.kpi_id, status: a.status,
+  createdAt: a.created_at, updatedAt: a.updated_at,
+});
+
+const mapAreaAlloc = a => ({
+  id: a.id, fromUserId: a.from_user_id, fromAreaId: a.from_area_id, toClusterId: a.to_cluster_id,
+  clusterName: a.cluster_name || '', periodType: a.period_type,
+  startDate: iso10(a.start_date), endDate: iso10(a.end_date),
+  totalAllocated: Number(a.total_allocated), kpiId: a.kpi_id, status: a.status,
+  createdAt: a.created_at, updatedAt: a.updated_at,
+});
+
+const mapClusterAlloc = a => ({
+  id: a.id, fromUserId: a.from_user_id, fromClusterId: a.from_cluster_id, toBranchId: a.to_branch_id,
+  branchName: a.branch_name || '', periodType: a.period_type,
+  startDate: iso10(a.start_date), endDate: iso10(a.end_date),
+  totalAllocated: Number(a.total_allocated), kpiId: a.kpi_id, status: a.status,
+  createdAt: a.created_at, updatedAt: a.updated_at,
+});
+
+// GET /cascade/regional — all area allocations set by this regional director
+router.get('/cascade/regional', roleRequired('REGIONAL_DIRECTOR', 'ADMIN', 'SUPER_ADMIN'), async (req, res) => {
+  const client = await pool.connect();
+  try {
+    const periodType = req.query.periodType || 'ANNUAL';
+    const { start: startDate, end: endDate } = getCascadeDates(periodType);
+    const kpiId = parseInt(req.query.kpiId) || null;
+
+    const allocsR = await client.query(`
+      SELECT r.*, a.name AS area_name
+      FROM regional_plan_allocations r
+      JOIN areas a ON a.id=r.to_area_id
+      WHERE r.period_type=$1 AND r.start_date=$2 AND r.end_date=$3
+      ORDER BY r.id DESC`, [periodType, startDate, endDate]);
+    const allocs = allocsR.rows.map(mapRegionalAlloc);
+
+    const areasR = await client.query(`SELECT * FROM areas ORDER BY id`);
+    const clustersR = await client.query(`SELECT c.*, a.name AS area_name FROM clusters c JOIN areas a ON a.id=c.area_id ORDER BY c.id`);
+    const branchesR = await client.query(`SELECT * FROM branches WHERE is_active ORDER BY id`);
+    const kpisR = await client.query(`SELECT * FROM kpis WHERE is_active=TRUE ORDER BY display_order, id`);
+
+    const kpis = kpisR.rows;
+    const selectedKpi = kpiId ? kpis.find(k => k.id === kpiId) : kpis[0];
+    const kpi = selectedKpi || kpis[0];
+
+    // Build area rows
+    const areaRows = areasR.rows.map(area => {
+      const alloc = allocs.find(a => a.toAreaId === area.id && (!kpiId || a.kpiId === kpiId || a.kpiId == null));
+      const totalAlloc = alloc ? alloc.totalAllocated : 0;
+
+      const areaBranches = branchesR.rows.filter(b => b.area_id === area.id);
+      let totalCbs = 0, totalJune = 0;
+      for (const b of areaBranches) {
+        const closing = getClosingBalance(client, b.id, kpi?.id, endDate);
+        const opening = getBalanceBefore(client, b.id, kpi?.id, startDate);
+        const june = getJuneBaseline(client, b.id);
+        totalCbs += closing;
+        totalJune += june;
+      }
+
+      const vsJune = totalCbs - totalJune;
+      const achPct = totalAlloc > 0 ? (totalCbs / totalAlloc) * 100 : 0;
+      const gap = totalAlloc - totalCbs;
+
+      // Build cluster rows within this area
+      const clusters = clustersR.rows.filter(c => c.area_id === area.id);
+      const clusterRows = clusters.map(cluster => {
+        const clAlloc = totalAlloc / (clusters.length || 1);
+        const clBranches = branchesR.rows.filter(b => b.cluster_id === cluster.id);
+        let clCbs = 0, clJune = 0;
+        for (const b of clBranches) {
+          const closing = getClosingBalance(client, b.id, kpi?.id, endDate);
+          const opening = getBalanceBefore(client, b.id, kpi?.id, startDate);
+          const june = getJuneBaseline(client, b.id);
+          clCbs += closing;
+          clJune += june;
+        }
+        const clVsJune = clCbs - clJune;
+        const clAch = clAlloc > 0 ? (clCbs / clAlloc) * 100 : 0;
+        const clGap = clAlloc - clCbs;
+
+        const branchRows = clBranches.map(b => {
+          const closing = getClosingBalance(client, b.id, kpi?.id, endDate);
+          const opening = getBalanceBefore(client, b.id, kpi?.id, startDate);
+          const june = getJuneBaseline(client, b.id);
+          const vsJuneb = closing - june;
+          const achb = (clAlloc / clBranches.length) > 0 ? (closing / (clAlloc / clBranches.length)) * 100 : 0;
+          return {
+            entityId: b.id, entityName: b.name, branchCode: b.code,
+            allocated: clAlloc / (clBranches.length || 1),
+            currentCbs: closing, juneBaseline: june, vsJune: vsJuneb,
+            gap: (clAlloc / (clBranches.length || 1)) - closing,
+            achievementPct: Math.round(achb * 10) / 10,
+            status: cascadeStatus(achb),
+          };
+        });
+
+        return {
+          entityId: cluster.id, entityName: cluster.name,
+          allocated: clAlloc, currentCbs: clCbs, juneBaseline: clJune, vsJune: clVsJune,
+          gap: clGap, achievementPct: Math.round(clAch * 10) / 10,
+          status: cascadeStatus(clAch),
+          children: branchRows,
+        };
+      });
+
+      return {
+        entityId: area.id, entityName: area.name,
+        allocated: totalAlloc, currentCbs: totalCbs, juneBaseline: totalJune, vsJune,
+        gap, achievementPct: Math.round(achPct * 10) / 10,
+        status: cascadeStatus(achPct),
+        children: clusterRows,
+      };
+    });
+
+    const totalAllocated = areaRows.reduce((s, r) => s + r.allocated, 0);
+    const totalCbs = areaRows.reduce((s, r) => s + r.currentCbs, 0);
+    const totalJune = areaRows.reduce((s, r) => s + r.juneBaseline, 0);
+    const totalVsJune = totalCbs - totalJune;
+    const overallAch = totalAllocated > 0 ? (totalCbs / totalAllocated) * 100 : 0;
+
+    res.json({
+      periodType, startDate, endDate,
+      periodLabel: cascadePeriodLabel(periodType, startDate, endDate),
+      kpis: kpis.map(k => ({ id: k.id, code: k.code, name: k.name, unit: k.unit, isCurrency: k.is_currency })),
+      selectedKpiId: kpi?.id || null,
+      allocations: allocs,
+      summary: {
+        totalAllocated, totalCbs, totalJuneBaseline: totalJune, totalVsJune,
+        overallAchievementPct: Math.round(overallAch * 10) / 10,
+        overallStatus: cascadeStatus(overallAch),
+        periodLabel: cascadePeriodLabel(periodType, startDate, endDate),
+      },
+      rows: areaRows,
+    });
+  } catch (e) {
+    console.error('cascade/regional', e);
+    res.status(500).json({ error: 'Server error' });
+  } finally {
+    client.release();
+  }
+});
+
+// POST /cascade/regional — Regional sets allocation per area
+router.post('/cascade/regional', roleRequired('REGIONAL_DIRECTOR', 'ADMIN', 'SUPER_ADMIN'), async (req, res) => {
+  const { areaAllocations, periodType, startDate, endDate, kpiId } = req.body || {};
+  if (!Array.isArray(areaAllocations) || !periodType) return res.status(400).json({ error: 'areaAllocations array and periodType required' });
+  const client = await pool.connect();
+  try {
+    const start = startDate || getCascadeDates(periodType).start;
+    const end = endDate || getCascadeDates(periodType).end;
+
+    for (const alloc of areaAllocations) {
+      if (!alloc.areaId || !alloc.amount) continue;
+      await client.query(`
+        INSERT INTO regional_plan_allocations (from_user_id, to_area_id, period_type, start_date, end_date, total_allocated, kpi_id, status)
+        VALUES ($1,$2,$3,$4,$5,$6,$7,'ACTIVE')
+        ON CONFLICT DO NOTHING`,
+        [req.userId, parseInt(alloc.areaId), periodType, start, end, Number(alloc.amount), kpiId ? parseInt(kpiId) : null]
+      );
+    }
+
+    await audit(client, req, 'REGIONAL_PLAN_SET', 'regional_plan_allocations', 'multi',
+      `Regional set cascade plan for ${areaAllocations.length} areas (${periodType})`);
+
+    const allocsR = await client.query(`
+      SELECT r.*, a.name AS area_name FROM regional_plan_allocations r
+      JOIN areas a ON a.id=r.to_area_id
+      WHERE r.period_type=$1 AND r.start_date=$2 AND r.end_date=$3
+      ORDER BY r.id DESC`, [periodType, start, end]);
+
+    res.json({ ok: true, allocations: allocsR.rows.map(mapRegionalAlloc) });
+  } catch (e) {
+    console.error('cascade/regional/post', e);
+    res.status(500).json({ error: 'Server error' });
+  } finally {
+    client.release();
+  }
+});
+
+// GET /cascade/area — Area Manager sees what Regional gave them, can cascade to clusters
+router.get('/cascade/area', roleRequired('AREA_MANAGER', 'ADMIN', 'SUPER_ADMIN'), async (req, res) => {
+  const client = await pool.connect();
+  try {
+    const me = (await client.query(`SELECT * FROM users WHERE id=$1`, [req.userId])).rows[0];
+    if (!me.assigned_area_id) return res.status(403).json({ error: 'Not assigned to an area' });
+
+    const periodType = req.query.periodType || 'ANNUAL';
+    const { start: startDate, end: endDate } = getCascadeDates(periodType);
+    const kpiId = parseInt(req.query.kpiId) || null;
+
+    const kpisR = await client.query(`SELECT * FROM kpis WHERE is_active=TRUE ORDER BY display_order, id`);
+    const kpis = kpisR.rows;
+    const selectedKpi = kpiId ? kpis.find(k => k.id === kpiId) : kpis[0];
+    const kpi = selectedKpi || kpis[0];
+
+    // What did Regional allocate to this area?
+    const regAllocR = await client.query(`
+      SELECT * FROM regional_plan_allocations
+      WHERE to_area_id=$1 AND period_type=$2 AND start_date=$3 AND end_date=$4
+      LIMIT 1`,
+      [me.assigned_area_id, periodType, startDate, endDate]
+    );
+    const regAlloc = regAllocR.rows[0] ? mapRegionalAlloc(regAllocR.rows[0]) : null;
+
+    // What has Area allocated to clusters?
+    const clusterAllocsR = await client.query(`
+      SELECT a.*, c.name AS cluster_name FROM area_plan_allocations a
+      JOIN clusters c ON c.id=a.to_cluster_id
+      WHERE a.from_area_id=$1 AND a.period_type=$2 AND a.start_date=$3 AND a.end_date=$4
+      ORDER BY a.id`,
+      [me.assigned_area_id, periodType, startDate, endDate]
+    );
+    const clusterAllocs = clusterAllocsR.rows.map(mapAreaAlloc);
+
+    const clustersR = await client.query(`SELECT * FROM clusters WHERE area_id=$1 AND is_active=TRUE ORDER BY id`, [me.assigned_area_id]);
+    const branchesR = await client.query(`SELECT * FROM branches WHERE is_active ORDER BY id`);
+
+    // Build cluster rows
+    const clusterRows = clustersR.rows.map(cluster => {
+      const alloc = clusterAllocs.find(a => a.toClusterId === cluster.id);
+      const totalAlloc = alloc ? alloc.totalAllocated : 0;
+
+      const clBranches = branchesR.rows.filter(b => b.cluster_id === cluster.id);
+      let clCbs = 0, clJune = 0;
+      for (const b of clBranches) {
+        const closing = getClosingBalance(client, b.id, kpi?.id, endDate);
+        const june = getJuneBaseline(client, b.id);
+        clCbs += closing;
+        clJune += june;
+      }
+
+      const vsJune = clCbs - clJune;
+      const ach = totalAlloc > 0 ? (clCbs / totalAlloc) * 100 : 0;
+      const gap = totalAlloc - clCbs;
+
+      const branchRows = clBranches.map(b => {
+        const closing = getClosingBalance(client, b.id, kpi?.id, endDate);
+        const june = getJuneBaseline(client, b.id);
+        const brAlloc = totalAlloc / (clBranches.length || 1);
+        const achb = brAlloc > 0 ? (closing / brAlloc) * 100 : 0;
+        return {
+          entityId: b.id, entityName: b.name, branchCode: b.code,
+          allocated: brAlloc, currentCbs: closing, juneBaseline: june, vsJune: closing - june,
+          gap: brAlloc - closing,
+          achievementPct: Math.round(achb * 10) / 10,
+          status: cascadeStatus(achb),
+        };
+      });
+
+      return {
+        entityId: cluster.id, entityName: cluster.name,
+        allocated: totalAlloc, currentCbs: clCbs, juneBaseline: clJune, vsJune,
+        gap, achievementPct: Math.round(ach * 10) / 10,
+        status: cascadeStatus(ach),
+        children: branchRows,
+      };
+    });
+
+    const totalRegAlloc = regAlloc ? regAlloc.totalAllocated : 0;
+    const totalClusterAlloc = clusterRows.reduce((s, r) => s + r.allocated, 0);
+    const totalCbs = clusterRows.reduce((s, r) => s + r.currentCbs, 0);
+    const totalJune = clusterRows.reduce((s, r) => s + r.juneBaseline, 0);
+    const totalVsJune = totalCbs - totalJune;
+    const overallAch = totalRegAlloc > 0 ? (totalCbs / totalRegAlloc) * 100 : 0;
+    const cascadeStatus_ = totalClusterAlloc > 0 ? 'ACTIVE' : totalRegAlloc > 0 ? 'PENDING' : 'NONE';
+
+    res.json({
+      periodType, startDate, endDate,
+      periodLabel: cascadePeriodLabel(periodType, startDate, endDate),
+      kpis: kpis.map(k => ({ id: k.id, code: k.code, name: k.name, unit: k.unit, isCurrency: k.is_currency })),
+      selectedKpiId: kpi?.id || null,
+      regionalAllocation: regAlloc,
+      clusterAllocations: clusterAllocs,
+      summary: {
+        totalAllocated: totalRegAlloc,
+        totalCascaded: totalClusterAlloc,
+        totalCbs, totalJuneBaseline: totalJune, totalVsJune,
+        overallAchievementPct: Math.round(overallAch * 10) / 10,
+        overallStatus: cascadeStatus(overallAch),
+        cascadeStatus: cascadeStatus_,
+        periodLabel: cascadePeriodLabel(periodType, startDate, endDate),
+      },
+      rows: clusterRows,
+    });
+  } catch (e) {
+    console.error('cascade/area', e);
+    res.status(500).json({ error: 'Server error' });
+  } finally {
+    client.release();
+  }
+});
+
+// POST /cascade/area — Area Manager cascades to clusters
+router.post('/cascade/area', roleRequired('AREA_MANAGER', 'ADMIN', 'SUPER_ADMIN'), async (req, res) => {
+  const { clusterAllocations, periodType, startDate, endDate, kpiId } = req.body || {};
+  if (!Array.isArray(clusterAllocations) || !periodType) return res.status(400).json({ error: 'clusterAllocations array and periodType required' });
+  const client = await pool.connect();
+  try {
+    const me = (await client.query(`SELECT * FROM users WHERE id=$1`, [req.userId])).rows[0];
+    if (!me.assigned_area_id) return res.status(403).json({ error: 'Not assigned to an area' });
+
+    const start = startDate || getCascadeDates(periodType).start;
+    const end = endDate || getCascadeDates(periodType).end;
+
+    for (const alloc of clusterAllocations) {
+      if (!alloc.clusterId || !alloc.amount) continue;
+      await client.query(`
+        INSERT INTO area_plan_allocations (from_user_id, from_area_id, to_cluster_id, period_type, start_date, end_date, total_allocated, kpi_id, status)
+        VALUES ($1,$2,$3,$4,$5,$6,$7,$8,'ACTIVE')
+        ON CONFLICT DO NOTHING`,
+        [req.userId, me.assigned_area_id, parseInt(alloc.clusterId), periodType, start, end, Number(alloc.amount), kpiId ? parseInt(kpiId) : null]
+      );
+    }
+
+    await audit(client, req, 'AREA_PLAN_CASCADE', 'area_plan_allocations', 'multi',
+      `Area ${me.assigned_area_id} cascaded plan to ${clusterAllocations.length} clusters (${periodType})`);
+
+    const allocsR = await client.query(`
+      SELECT a.*, c.name AS cluster_name FROM area_plan_allocations a
+      JOIN clusters c ON c.id=a.to_cluster_id
+      WHERE a.from_area_id=$1 AND a.period_type=$2 AND a.start_date=$3 AND a.end_date=$4
+      ORDER BY a.id`, [me.assigned_area_id, periodType, start, end]);
+
+    res.json({ ok: true, allocations: allocsR.rows.map(mapAreaAlloc) });
+  } catch (e) {
+    console.error('cascade/area/post', e);
+    res.status(500).json({ error: 'Server error' });
+  } finally {
+    client.release();
+  }
+});
+
+// GET /cascade/cluster — Cluster Officer sees what Area gave them, can cascade to branches
+router.get('/cascade/cluster', roleRequired('CLUSTER_OFFICER', 'AREA_CLUSTER', 'ADMIN', 'SUPER_ADMIN'), async (req, res) => {
+  const client = await pool.connect();
+  try {
+    const me = (await client.query(`SELECT * FROM users WHERE id=$1`, [req.userId])).rows[0];
+    if (!me.assigned_cluster_id) return res.status(403).json({ error: 'Not assigned to a cluster' });
+
+    const periodType = req.query.periodType || 'ANNUAL';
+    const { start: startDate, end: endDate } = getCascadeDates(periodType);
+    const kpiId = parseInt(req.query.kpiId) || null;
+
+    const kpisR = await client.query(`SELECT * FROM kpis WHERE is_active=TRUE ORDER BY display_order, id`);
+    const kpis = kpisR.rows;
+    const selectedKpi = kpiId ? kpis.find(k => k.id === kpiId) : kpis[0];
+    const kpi = selectedKpi || kpis[0];
+
+    // What did Area allocate to this cluster?
+    const areaAllocR = await client.query(`
+      SELECT * FROM area_plan_allocations
+      WHERE to_cluster_id=$1 AND period_type=$2 AND start_date=$3 AND end_date=$4
+      LIMIT 1`,
+      [me.assigned_cluster_id, periodType, startDate, endDate]
+    );
+    const areaAlloc = areaAllocR.rows[0] ? mapAreaAlloc(areaAllocR.rows[0]) : null;
+
+    // What has Cluster allocated to branches?
+    const branchAllocsR = await client.query(`
+      SELECT c.*, b.name AS branch_name FROM cluster_plan_allocations c
+      JOIN branches b ON b.id=c.to_branch_id
+      WHERE c.from_cluster_id=$1 AND c.period_type=$2 AND c.start_date=$3 AND c.end_date=$4
+      ORDER BY c.id`,
+      [me.assigned_cluster_id, periodType, startDate, endDate]
+    );
+    const branchAllocs = branchAllocsR.rows.map(mapClusterAlloc);
+
+    const branchesR = await client.query(`SELECT * FROM branches WHERE cluster_id=$1 AND is_active=TRUE ORDER BY id`, [me.assigned_cluster_id]);
+
+    const totalAreaAlloc = areaAlloc ? areaAlloc.totalAllocated : 0;
+
+    const branchRows = branchesR.rows.map(branch => {
+      const alloc = branchAllocs.find(a => a.toBranchId === branch.id);
+      const brAlloc = alloc ? alloc.totalAllocated : 0;
+
+      const closing = getClosingBalance(client, branch.id, kpi?.id, endDate);
+      const june = getJuneBaseline(client, branch.id);
+      const vsJuneb = closing - june;
+      const ach = brAlloc > 0 ? (closing / brAlloc) * 100 : 0;
+      const gap = brAlloc - closing;
+
+      return {
+        entityId: branch.id, entityName: branch.name, branchCode: branch.code,
+        allocated: brAlloc, currentCbs: closing, juneBaseline: june, vsJune: vsJuneb,
+        gap, achievementPct: Math.round(ach * 10) / 10,
+        status: cascadeStatus(ach),
+      };
+    });
+
+    const totalBranchAlloc = branchRows.reduce((s, r) => s + r.allocated, 0);
+    const totalCbs = branchRows.reduce((s, r) => s + r.currentCbs, 0);
+    const totalJune = branchRows.reduce((s, r) => s + r.juneBaseline, 0);
+    const totalVsJune = totalCbs - totalJune;
+    const overallAch = totalAreaAlloc > 0 ? (totalCbs / totalAreaAlloc) * 100 : 0;
+    const cascadeStatus_ = totalBranchAlloc > 0 ? 'ACTIVE' : totalAreaAlloc > 0 ? 'PENDING' : 'NONE';
+
+    res.json({
+      periodType, startDate, endDate,
+      periodLabel: cascadePeriodLabel(periodType, startDate, endDate),
+      kpis: kpis.map(k => ({ id: k.id, code: k.code, name: k.name, unit: k.unit, isCurrency: k.is_currency })),
+      selectedKpiId: kpi?.id || null,
+      areaAllocation: areaAlloc,
+      branchAllocations: branchAllocs,
+      summary: {
+        totalAllocated: totalAreaAlloc,
+        totalCascaded: totalBranchAlloc,
+        totalCbs, totalJuneBaseline: totalJune, totalVsJune,
+        overallAchievementPct: Math.round(overallAch * 10) / 10,
+        overallStatus: cascadeStatus(overallAch),
+        cascadeStatus: cascadeStatus_,
+        periodLabel: cascadePeriodLabel(periodType, startDate, endDate),
+      },
+      rows: branchRows,
+    });
+  } catch (e) {
+    console.error('cascade/cluster', e);
+    res.status(500).json({ error: 'Server error' });
+  } finally {
+    client.release();
+  }
+});
+
+// POST /cascade/cluster — Cluster Officer cascades to branches
+router.post('/cascade/cluster', roleRequired('CLUSTER_OFFICER', 'AREA_CLUSTER', 'ADMIN', 'SUPER_ADMIN'), async (req, res) => {
+  const { branchAllocations, periodType, startDate, endDate, kpiId } = req.body || {};
+  if (!Array.isArray(branchAllocations) || !periodType) return res.status(400).json({ error: 'branchAllocations array and periodType required' });
+  const client = await pool.connect();
+  try {
+    const me = (await client.query(`SELECT * FROM users WHERE id=$1`, [req.userId])).rows[0];
+    if (!me.assigned_cluster_id) return res.status(403).json({ error: 'Not assigned to a cluster' });
+
+    const start = startDate || getCascadeDates(periodType).start;
+    const end = endDate || getCascadeDates(periodType).end;
+
+    for (const alloc of branchAllocations) {
+      if (!alloc.branchId || !alloc.amount) continue;
+      await client.query(`
+        INSERT INTO cluster_plan_allocations (from_user_id, from_cluster_id, to_branch_id, period_type, start_date, end_date, total_allocated, kpi_id, status)
+        VALUES ($1,$2,$3,$4,$5,$6,$7,$8,'ACTIVE')
+        ON CONFLICT DO NOTHING`,
+        [req.userId, me.assigned_cluster_id, parseInt(alloc.branchId), periodType, start, end, Number(alloc.amount), kpiId ? parseInt(kpiId) : null]
+      );
+    }
+
+    await audit(client, req, 'CLUSTER_PLAN_CASCADE', 'cluster_plan_allocations', 'multi',
+      `Cluster ${me.assigned_cluster_id} cascaded plan to ${branchAllocations.length} branches (${periodType})`);
+
+    const allocsR = await client.query(`
+      SELECT c.*, b.name AS branch_name FROM cluster_plan_allocations c
+      JOIN branches b ON b.id=c.to_branch_id
+      WHERE c.from_cluster_id=$1 AND c.period_type=$2 AND c.start_date=$3 AND c.end_date=$4
+      ORDER BY c.id`, [me.assigned_cluster_id, periodType, start, end]);
+
+    res.json({ ok: true, allocations: allocsR.rows.map(mapClusterAlloc) });
+  } catch (e) {
+    console.error('cascade/cluster/post', e);
+    res.status(500).json({ error: 'Server error' });
+  } finally {
+    client.release();
+  }
+});
+
+// GET /cascade/branch — Branch Manager sees what Cluster gave them
+router.get('/cascade/branch', roleRequired('BRANCH_MANAGER', 'ADMIN', 'SUPER_ADMIN'), async (req, res) => {
+  const client = await pool.connect();
+  try {
+    const me = (await client.query(`SELECT * FROM users WHERE id=$1`, [req.userId])).rows[0];
+    if (!me.assigned_branch_id) return res.status(403).json({ error: 'Not assigned to a branch' });
+
+    const periodType = req.query.periodType || 'ANNUAL';
+    const { start: startDate, end: endDate } = getCascadeDates(periodType);
+    const kpiId = parseInt(req.query.kpiId) || null;
+
+    const kpisR = await client.query(`SELECT * FROM kpis WHERE is_active=TRUE ORDER BY display_order, id`);
+    const kpis = kpisR.rows;
+    const selectedKpi = kpiId ? kpis.find(k => k.id === kpiId) : kpis[0];
+    const kpi = selectedKpi || kpis[0];
+
+    // What did Cluster allocate to this branch?
+    const clusterAllocR = await client.query(`
+      SELECT * FROM cluster_plan_allocations
+      WHERE to_branch_id=$1 AND period_type=$2 AND start_date=$3 AND end_date=$4
+      LIMIT 1`,
+      [me.assigned_branch_id, periodType, startDate, endDate]
+    );
+    const clusterAlloc = clusterAllocR.rows[0] ? mapClusterAlloc(clusterAllocR.rows[0]) : null;
+
+    const branch = (await client.query(`SELECT * FROM branches WHERE id=$1`, [me.assigned_branch_id])).rows[0];
+
+    const closing = getClosingBalance(client, branch.id, kpi?.id, endDate);
+    const june = getJuneBaseline(client, branch.id);
+    const vsJune = closing - june;
+    const totalAlloc = clusterAlloc ? clusterAlloc.totalAllocated : 0;
+    const ach = totalAlloc > 0 ? (closing / totalAlloc) * 100 : 0;
+    const gap = totalAlloc - closing;
+
+    // For context: get weekly performance data
+    const weekStart = (await import('./util.cjs')).startOfWeek(todayISO());
+    const weekEnd = (await import('./util.cjs')).endOfWeek(todayISO());
+
+    res.json({
+      periodType, startDate, endDate,
+      periodLabel: cascadePeriodLabel(periodType, startDate, endDate),
+      kpis: kpis.map(k => ({ id: k.id, code: k.code, name: k.name, unit: k.unit, isCurrency: k.is_currency })),
+      selectedKpiId: kpi?.id || null,
+      clusterAllocation: clusterAlloc,
+      branch: { id: branch.id, name: branch.name, code: branch.code, managerName: branch.manager_name },
+      summary: {
+        totalAllocated: totalAlloc,
+        totalCbs: closing, totalJuneBaseline: june, totalVsJune: vsJune,
+        overallAchievementPct: Math.round(ach * 10) / 10,
+        overallStatus: cascadeStatus(ach),
+        periodLabel: cascadePeriodLabel(periodType, startDate, endDate),
+      },
+      currentCbs: closing,
+      achievementPct: Math.round(ach * 10) / 10,
+      gap,
+      status: cascadeStatus(ach),
+    });
+  } catch (e) {
+    console.error('cascade/branch', e);
+    res.status(500).json({ error: 'Server error' });
+  } finally {
+    client.release();
+  }
+});
+
 module.exports = router;

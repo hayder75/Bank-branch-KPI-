@@ -127,6 +127,12 @@ export const Sidebar: React.FC<SidebarProps> = ({ isMobileOpen, setIsMobileOpen 
       icon: ListChecks,
       allowed: isTabAllowed(currentUser.role, 'branch-oversight')
     },
+    {
+      id: 'plan-cascade',
+      label: 'Plan Cascade',
+      icon: Layers,
+      allowed: isTabAllowed(currentUser.role, 'plan-cascade')
+    },
   ].filter(i => i.allowed);
 
   const profileMenu: NavItem[] = [

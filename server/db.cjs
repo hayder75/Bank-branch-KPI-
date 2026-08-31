@@ -146,6 +146,50 @@ CREATE TABLE IF NOT EXISTS settings (
   key TEXT PRIMARY KEY,
   value JSONB NOT NULL
 );
+
+CREATE TABLE IF NOT EXISTS regional_plan_allocations (
+  id SERIAL PRIMARY KEY,
+  from_user_id INT REFERENCES users(id),
+  to_area_id INT NOT NULL REFERENCES areas(id),
+  period_type TEXT NOT NULL,
+  start_date DATE NOT NULL,
+  end_date DATE NOT NULL,
+  total_allocated NUMERIC NOT NULL,
+  kpi_id INT REFERENCES kpis(id),
+  status TEXT DEFAULT 'ACTIVE',
+  created_at TIMESTAMPTZ DEFAULT NOW(),
+  updated_at TIMESTAMPTZ DEFAULT NOW()
+);
+
+CREATE TABLE IF NOT EXISTS area_plan_allocations (
+  id SERIAL PRIMARY KEY,
+  from_user_id INT REFERENCES users(id),
+  from_area_id INT NOT NULL,
+  to_cluster_id INT NOT NULL REFERENCES clusters(id),
+  period_type TEXT NOT NULL,
+  start_date DATE NOT NULL,
+  end_date DATE NOT NULL,
+  total_allocated NUMERIC NOT NULL,
+  kpi_id INT REFERENCES kpis(id),
+  status TEXT DEFAULT 'ACTIVE',
+  created_at TIMESTAMPTZ DEFAULT NOW(),
+  updated_at TIMESTAMPTZ DEFAULT NOW()
+);
+
+CREATE TABLE IF NOT EXISTS cluster_plan_allocations (
+  id SERIAL PRIMARY KEY,
+  from_user_id INT REFERENCES users(id),
+  from_cluster_id INT NOT NULL,
+  to_branch_id INT NOT NULL REFERENCES branches(id),
+  period_type TEXT NOT NULL,
+  start_date DATE NOT NULL,
+  end_date DATE NOT NULL,
+  total_allocated NUMERIC NOT NULL,
+  kpi_id INT REFERENCES kpis(id),
+  status TEXT DEFAULT 'ACTIVE',
+  created_at TIMESTAMPTZ DEFAULT NOW(),
+  updated_at TIMESTAMPTZ DEFAULT NOW()
+);
 `;
 
 async function initSchema() {

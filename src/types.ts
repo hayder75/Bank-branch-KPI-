@@ -262,3 +262,91 @@ export interface PromisePlanPerformance {
   status: PromisePerfStatus;
   planStatus: PromisePlanStatus;
 }
+
+// ============ PLAN CASCADE SYSTEM ============
+
+export type CascadePeriodType =
+  | 'ANNUAL'
+  | 'H1'
+  | 'H2'
+  | 'Q1'
+  | 'Q2'
+  | 'Q3'
+  | 'Q4'
+  | 'CUSTOM';
+
+export type CascadeStatus = 'DRAFT' | 'ACTIVE' | 'CLOSED';
+
+export interface RegionalAllocation {
+  id: number;
+  fromUserId: number;
+  toAreaId: number;
+  areaName: string;
+  periodType: CascadePeriodType;
+  startDate: string;
+  endDate: string;
+  totalAllocated: number;
+  kpiId: number;
+  status: CascadeStatus;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface AreaAllocation {
+  id: number;
+  fromUserId: number;
+  fromAreaId: number;
+  toClusterId: number;
+  clusterName: string;
+  periodType: CascadePeriodType;
+  startDate: string;
+  endDate: string;
+  totalAllocated: number;
+  kpiId: number;
+  status: CascadeStatus;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface ClusterAllocation {
+  id: number;
+  fromUserId: number;
+  fromClusterId: number;
+  toBranchId: number;
+  branchName: string;
+  periodType: CascadePeriodType;
+  startDate: string;
+  endDate: string;
+  totalAllocated: number;
+  kpiId: number;
+  status: CascadeStatus;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface CascadePlanRow {
+  entityId: number;
+  entityName: string;
+  allocated: number;
+  currentCbs: number;
+  juneBaseline: number;
+  vsJune: number;
+  gap: number;
+  achievementPct: number;
+  status: 'EXCEEDED' | 'ON_TRACK' | 'AT_RISK' | 'BEHIND_TARGET' | 'NO_DATA';
+  children?: CascadePlanRow[];
+}
+
+export interface CascadePlanSummary {
+  periodLabel: string;
+  periodType: CascadePeriodType;
+  startDate: string;
+  endDate: string;
+  totalAllocated: number;
+  totalCurrentCbs: number;
+  totalJuneBaseline: number;
+  totalVsJune: number;
+  overallAchievementPct: number;
+  overallStatus: 'EXCEEDED' | 'ON_TRACK' | 'AT_RISK' | 'BEHIND_TARGET' | 'NO_DATA';
+  rows: CascadePlanRow[];
+}

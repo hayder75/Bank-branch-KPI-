@@ -18,6 +18,7 @@ const LazyBranchManagerProfilesView = lazy(() => import('./components/BranchMana
 const LazyAreaManagerView = lazy(() => import('./components/AreaManagerView').then(m => ({ default: m.AreaManagerView })));
 const LazyClusterProfileView = lazy(() => import('./components/ClusterProfileView').then(m => ({ default: m.ClusterProfileView })));
 const LazyBranchOversightView = lazy(() => import('./components/BranchOversightView').then(m => ({ default: m.BranchOversightView })));
+const LazyPlanCascadeView = lazy(() => import('./components/PlanCascadeView').then(m => ({ default: m.PlanCascadeView })));
 
 const TabLoader: React.FC = () => (
   <div className="flex items-center justify-center py-20">
@@ -136,6 +137,8 @@ const MainContent: React.FC = () => {
         return <LazyClusterProfileView />;
       case 'branch-oversight':
         return <LazyBranchOversightView />;
+      case 'plan-cascade':
+        return <LazyPlanCascadeView />;
       case 'reports':
         return <LazyReportsView />;
       case 'audit-trail':
