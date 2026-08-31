@@ -158,7 +158,8 @@ CREATE TABLE IF NOT EXISTS regional_plan_allocations (
   kpi_id INT REFERENCES kpis(id),
   status TEXT DEFAULT 'ACTIVE',
   created_at TIMESTAMPTZ DEFAULT NOW(),
-  updated_at TIMESTAMPTZ DEFAULT NOW()
+  updated_at TIMESTAMPTZ DEFAULT NOW(),
+  UNIQUE(to_area_id, period_type, start_date, end_date, kpi_id)
 );
 
 CREATE TABLE IF NOT EXISTS area_plan_allocations (
@@ -173,7 +174,8 @@ CREATE TABLE IF NOT EXISTS area_plan_allocations (
   kpi_id INT REFERENCES kpis(id),
   status TEXT DEFAULT 'ACTIVE',
   created_at TIMESTAMPTZ DEFAULT NOW(),
-  updated_at TIMESTAMPTZ DEFAULT NOW()
+  updated_at TIMESTAMPTZ DEFAULT NOW(),
+  UNIQUE(to_cluster_id, period_type, start_date, end_date, kpi_id)
 );
 
 CREATE TABLE IF NOT EXISTS cluster_plan_allocations (
@@ -188,7 +190,8 @@ CREATE TABLE IF NOT EXISTS cluster_plan_allocations (
   kpi_id INT REFERENCES kpis(id),
   status TEXT DEFAULT 'ACTIVE',
   created_at TIMESTAMPTZ DEFAULT NOW(),
-  updated_at TIMESTAMPTZ DEFAULT NOW()
+  updated_at TIMESTAMPTZ DEFAULT NOW(),
+  UNIQUE(to_branch_id, period_type, start_date, end_date, kpi_id)
 );
 `;
 
