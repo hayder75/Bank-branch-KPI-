@@ -109,6 +109,55 @@ export function derivePlanStatus(plan: Pick<PromisePlan, 'startDate' | 'endDate'
   return today > plan.endDate ? 'Closed' : 'Open';
 }
 
+// ============ BALANCE INCREMENT HELPERS ============
+
+/** Find the most recent CBS balance for a branch/kpi on or before a given date. */
+function findBalanceOnOrBefore(
+  allActuals: CbsDailyActual[],
+  branchId: number,
+  kpiId: number,
+  date: string,
+): number {
+  let found = '';
+  for (const a of allActuals) {
+    if (a.branchId === branchId && a.kpiId === kpiId && a.date <= date) {
+      if (!found || a.date > found) found = a.date;
+    }
+  }
+  if (!found) return 0;
+  let total = 0;
+  for (const a of allActuals) {
+    if (a.branchId === branchId && a.kpiId === kpiId && a.date === found) {
+      total += a.amount;
+    }
+  }
+  return total;
+}
+
+/** Find the balance for a branch/kpi on the day just BEFORE the given date.
+ *  Returns 0 if no prior data exists. */
+function findBalanceBefore(
+  allActuals: CbsDailyActual[],
+  branchId: number,
+  kpiId: number,
+  date: string,
+): number {
+  let bestDate = '';
+  for (const a of allActuals) {
+    if (a.branchId === branchId && a.kpiId === kpiId && a.date < date) {
+      if (!bestDate || a.date > bestDate) bestDate = a.date;
+    }
+  }
+  if (!bestDate) return 0;
+  let total = 0;
+  for (const a of allActuals) {
+    if (a.branchId === branchId && a.kpiId === kpiId && a.date === bestDate) {
+      total += a.amount;
+    }
+  }
+  return total;
+}
+
 // ============ PERFORMANCE ============
 
 export function computePlanPerformance(
@@ -120,21 +169,24 @@ export function computePlanPerformance(
   today = todayISO()
 ): PromisePlanPerformance {
   const days = workingDaysBetween(plan.startDate, plan.endDate);
-  // Elapsed working days: count only days already due (<= today), capped at plan length
   const elapsedDays = days.filter(d => d <= today);
 
-  let actualToDate = 0;
-  for (const a of allActuals) {
-    if (a.branchId === branch.id && a.kpiId === kpi.id && a.date >= plan.startDate && a.date <= plan.endDate) {
-      actualToDate += a.amount;
-    }
-  }
+  // --- balance-increment model ---
+  // "Actual" = closing balance on the last available date within the period
+  //            MINUS opening balance on the day before the period started.
+  // This correctly measures the DELTA (increment) delivered, not a flow sum.
+  const lastAvailableDate = today < plan.endDate ? today : plan.endDate;
+  const closingBalance = findBalanceOnOrBefore(allActuals, branch.id, kpi.id, lastAvailableDate);
+  const openingBalance = findBalanceBefore(allActuals, branch.id, kpi.id, plan.startDate);
+  const actualToDate = closingBalance - openingBalance;
 
+  // Expected: linear pace from opening balance toward opening + totalPromised
   const dailyTarget = plan.dailyTarget || (days.length ? plan.totalPromised / days.length : 0);
-  const expectedToDate = roundMoney(dailyTarget * elapsedDays.length);
+  const expectedToDate = roundMoney(openingBalance + dailyTarget * elapsedDays.length);
+  // Expected pace % = how much of the promised increment we've passed through
+  const expectedPacePct = days.length ? (elapsedDays.length / days.length) * 100 : 0;
 
   const achievementPct = plan.totalPromised > 0 ? (actualToDate / plan.totalPromised) * 100 : 0;
-  const expectedPacePct = days.length ? (elapsedDays.length / days.length) * 100 : 0;
   const variancePct = achievementPct - expectedPacePct;
 
   let status: PromisePerfStatus;

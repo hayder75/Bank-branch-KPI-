@@ -97,6 +97,16 @@ CREATE TABLE IF NOT EXISTS cbs_actuals (
   upload_id INT REFERENCES cbs_uploads(id),
   UNIQUE(date, branch_id, kpi_id)
 );
+CREATE TABLE IF NOT EXISTS branch_june_baseline (
+  id SERIAL PRIMARY KEY,
+  branch_id INT NOT NULL REFERENCES branches(id),
+  kpi_id INT REFERENCES kpis(id),
+  balance NUMERIC NOT NULL,
+  as_of DATE NOT NULL DEFAULT '2026-06-30',
+  created_at TIMESTAMPTZ DEFAULT NOW(),
+  UNIQUE(branch_id, kpi_id, as_of)
+);
+
 CREATE TABLE IF NOT EXISTS progress_notes (
   id SERIAL PRIMARY KEY,
   plan_id INT NOT NULL REFERENCES promise_plans(id) ON DELETE CASCADE,
@@ -142,8 +152,24 @@ async function initSchema() {
   const client = await pool.connect();
   try {
     await client.query(SCHEMA);
+    await runMigrations(client);
   } finally {
     client.release();
+  }
+}
+
+// Add new columns without dropping existing data.
+async function runMigrations(client) {
+  const alters = [
+    `ALTER TABLE users ADD COLUMN IF NOT EXISTS profile_picture TEXT DEFAULT ''`,
+    `ALTER TABLE branches ADD COLUMN IF NOT EXISTS manager_photo TEXT DEFAULT ''`,
+    `ALTER TABLE areas ADD COLUMN IF NOT EXISTS manager_photo TEXT DEFAULT ''`,
+    `ALTER TABLE areas ADD COLUMN IF NOT EXISTS is_active BOOLEAN DEFAULT TRUE`,
+    `ALTER TABLE clusters ADD COLUMN IF NOT EXISTS officer_photo TEXT DEFAULT ''`,
+    `ALTER TABLE clusters ADD COLUMN IF NOT EXISTS is_active BOOLEAN DEFAULT TRUE`,
+  ];
+  for (const sql of alters) {
+    try { await client.query(sql); } catch (e) { console.error('migration error', sql, e.message); }
   }
 }
 

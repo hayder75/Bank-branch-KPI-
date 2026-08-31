@@ -18,7 +18,11 @@ import {
   ChevronRight,
   X,
   RotateCcw,
-  ChevronDown
+  ChevronDown,
+  Plus,
+  Building2,
+  MapPin,
+  ListChecks
 } from 'lucide-react';
 import { useApp } from '../context/AppContext';
 import { ChangePasswordModal } from './ChangePasswordModal';
@@ -43,6 +47,7 @@ export const Sidebar: React.FC<SidebarProps> = ({ isMobileOpen, setIsMobileOpen 
     activeTab,
     setActiveTab,
     resetDemoData,
+    seedDemoData,
     logout
   } = useApp();
 
@@ -91,6 +96,45 @@ export const Sidebar: React.FC<SidebarProps> = ({ isMobileOpen, setIsMobileOpen 
         : 'Supervision',
       icon: Users,
       allowed: isTabAllowed(currentUser.role, 'supervisor-portal')
+    },
+    {
+      id: 'my-cluster',
+      label: 'My Cluster',
+      icon: Layers,
+      allowed: isTabAllowed(currentUser.role, 'my-cluster')
+    },
+    {
+      id: 'bm-profiles',
+      label: 'Branch Managers',
+      icon: UserCog,
+      allowed: isTabAllowed(currentUser.role, 'bm-profiles')
+    },
+    {
+      id: 'area-profile',
+      label: 'My Area',
+      icon: MapPin,
+      allowed: isTabAllowed(currentUser.role, 'area-profile')
+    },
+    {
+      id: 'cluster-profile',
+      label: 'My Cluster Profile',
+      icon: Building2,
+      allowed: isTabAllowed(currentUser.role, 'cluster-profile')
+    },
+    {
+      id: 'branch-oversight',
+      label: 'Branch Oversight',
+      icon: ListChecks,
+      allowed: isTabAllowed(currentUser.role, 'branch-oversight')
+    },
+  ].filter(i => i.allowed);
+
+  const profileMenu: NavItem[] = [
+    {
+      id: 'my-profile',
+      label: 'My Profile',
+      icon: Users,
+      allowed: isTabAllowed(currentUser.role, 'my-profile')
     },
   ].filter(i => i.allowed);
 
@@ -277,8 +321,15 @@ export const Sidebar: React.FC<SidebarProps> = ({ isMobileOpen, setIsMobileOpen 
                 {isDemoMenuOpen && !isCollapsed && (
                   <div className="ml-7 mr-2 mb-1 p-3 rounded-lg bg-slate-50 dark:bg-slate-800/60 border border-slate-200/70 dark:border-slate-700 space-y-2 animate-in slide-in-from-top-1 duration-150">
                     <p className="text-[10px] leading-relaxed text-slate-500 dark:text-slate-400">
-                      Clears every promise, CBS figure, note and revision from the database. Branches, users and KPIs stay untouched.
+                      Seeds realistic promise &amp; CBS figures for the last and current month so dashboards look populated. Branches, users and KPIs stay untouched.
                     </p>
+                    <button
+                      onClick={seedDemoData}
+                      className="w-full h-8 rounded-md bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-bold transition cursor-pointer inline-flex items-center justify-center gap-1.5"
+                    >
+                      <Plus className="w-3 h-3" />
+                      Seed Demo Data
+                    </button>
                     <button
                       onClick={resetDemoData}
                       className="w-full h-8 rounded-md bg-rose-600 hover:bg-rose-700 text-white text-[11px] font-bold transition cursor-pointer inline-flex items-center justify-center gap-1.5"
@@ -298,8 +349,14 @@ export const Sidebar: React.FC<SidebarProps> = ({ isMobileOpen, setIsMobileOpen 
       <div className={`p-3 border-t border-slate-100 shrink-0 ${isCollapsed ? 'flex flex-col items-center gap-2' : ''}`}>
         {!isCollapsed ? (
           <div className="flex items-center gap-2.5 bg-slate-50 rounded-xl p-2.5 border border-slate-100">
-            <span className="w-10 h-10 rounded-lg bg-slate-900 flex items-center justify-center text-white text-xs font-bold tracking-wide shrink-0">
-              {initials}
+            <span
+              onClick={() => handleTabClick('my-profile')}
+              className="w-10 h-10 rounded-lg bg-slate-900 flex items-center justify-center text-white text-xs font-bold tracking-wide shrink-0 overflow-hidden cursor-pointer"
+              title="My Profile"
+            >
+              {currentUser.profilePicture
+                ? <img src={currentUser.profilePicture} alt={currentUser.fullName} className="w-full h-full object-cover" />
+                : initials}
             </span>
             <div className="flex-1 min-w-0 leading-tight">
               <div className="font-bold text-slate-900 text-sm truncate">
@@ -309,6 +366,14 @@ export const Sidebar: React.FC<SidebarProps> = ({ isMobileOpen, setIsMobileOpen 
                 {currentRoleConfig.title}
               </div>
             </div>
+            <button
+              id="sidebar-profile-btn"
+              onClick={() => handleTabClick('my-profile')}
+              className="p-2 rounded-md text-slate-500 hover:text-blue-600 hover:bg-white transition cursor-pointer shrink-0"
+              title="My Profile"
+            >
+              <Users className="w-5 h-5" />
+            </button>
             <button
               id="sidebar-logout-btn"
               onClick={logout}
@@ -321,10 +386,13 @@ export const Sidebar: React.FC<SidebarProps> = ({ isMobileOpen, setIsMobileOpen 
         ) : (
           <>
             <div
-              className="w-9 h-9 rounded-lg bg-slate-900 flex items-center justify-center text-white text-[11px] font-bold cursor-pointer"
-              title={`${currentUser.fullName} (${currentRoleConfig.title})`}
+              onClick={() => handleTabClick('my-profile')}
+              className="w-9 h-9 rounded-lg bg-slate-900 flex items-center justify-center text-white text-[11px] font-bold cursor-pointer overflow-hidden"
+              title={`${currentUser.fullName} — My Profile`}
             >
-              {currentUser.fullName.charAt(0)}
+              {currentUser.profilePicture
+                ? <img src={currentUser.profilePicture} alt={currentUser.fullName} className="w-full h-full object-cover" />
+                : currentUser.fullName.charAt(0)}
             </div>
             <button
               onClick={() => setIsPasswordModalOpen(true)}
@@ -332,6 +400,13 @@ export const Sidebar: React.FC<SidebarProps> = ({ isMobileOpen, setIsMobileOpen 
               title="Change my password"
             >
               <KeyRound className="w-5 h-5" />
+            </button>
+            <button
+              onClick={() => handleTabClick('my-profile')}
+              className="p-2 rounded-md text-slate-500 hover:text-blue-600 hover:bg-slate-100 transition cursor-pointer"
+              title="My Profile"
+            >
+              <Users className="w-5 h-5" />
             </button>
             <button
               onClick={logout}

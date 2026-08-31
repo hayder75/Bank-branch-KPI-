@@ -12,6 +12,7 @@ import {
 } from 'lucide-react';
 import { useApp } from '../context/AppContext';
 import { UserManagement } from './UserManagement';
+import { OrganizationManagement } from './OrganizationManagement';
 import { KpiCategory, KpiUnit, KpiCalculationType } from '../types';
 import { RoleInfoModal } from './RoleInfoModal';
 
@@ -310,32 +311,7 @@ export const AdminView: React.FC<{ initialSubTab?: 'KPIS' | 'ORGANIZATION' | 'US
 
       {/* Sub-Tab 2: Organization */}
       {activeSubTab === 'ORGANIZATION' && (
-        <div className="bg-white dark:bg-slate-900 rounded-xl p-5 border border-slate-200/80 dark:border-slate-800 shadow-card space-y-4">
-          <div>
-            <h3 className="text-sm font-bold text-slate-900 dark:text-white">Hierarchy Overview</h3>
-            <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">3 areas · 10 clusters · 100 branches</p>
-          </div>
-
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-            {areas.map(a => {
-              const areaBranchCount = branches.filter(b => b.areaId === a.id).length;
-              const areaClusters = clusters.filter(c => c.areaId === a.id);
-              return (
-                <div key={a.id} className="p-4 rounded-lg border border-slate-200/80 dark:border-slate-700 bg-slate-50/60 dark:bg-slate-800/50 space-y-2">
-                  <div className="flex justify-between items-center">
-                    <strong className="text-xs text-slate-900 dark:text-white font-extrabold">{a.code}</strong>
-                    <span className="text-[11px] font-semibold text-slate-400">{areaBranchCount} Branches</span>
-                  </div>
-                  <h4 className="text-sm font-bold text-slate-900 dark:text-white">{a.name}</h4>
-                  <p className="text-xs text-slate-500 dark:text-slate-400">Manager: {a.managerName}</p>
-                  <div className="text-[11px] text-slate-400 pt-2 border-t border-dashed border-slate-200 dark:border-slate-700">
-                    {areaClusters.length} clusters: {areaClusters.map(c => c.code).join(', ')}
-                  </div>
-                </div>
-              );
-            })}
-          </div>
-        </div>
+        <OrganizationManagement />
       )}
 
       {activeSubTab === 'USERS' && (

@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import { useApp } from '../context/AppContext';
 import { User, UserRole } from '../types';
 import {
@@ -24,80 +24,88 @@ interface QuickRoleItem {
   roleTitle: string;
   userId: number;
   userName: string;
-  userEmail: string;
+  loginKey: string;
   scopeText: string;
   icon: React.ElementType;
 }
 
 const DEMO_PASSWORD_HINT = '1234';
 
-export const LoginPage: React.FC = () => {
-  const { allUsers, login, theme, toggleTheme } = useApp();
+// One representative role tile per role (the actual person is pulled from the live directory).
+const ROLE_QUICK: { role: UserRole; label: string; icon: React.ElementType; scopeText: string }[] = [
+  { role: 'BRANCH_MANAGER', label: 'Branch Manager', icon: Building2, scopeText: 'Your assigned branch' },
+  { role: 'AREA_MANAGER', label: 'Area Manager', icon: Briefcase, scopeText: 'Your managed area' },
+  { role: 'AREA_CLUSTER', label: 'Cluster Officer', icon: Users, scopeText: 'Your supervised cluster' },
+  { role: 'REGIONAL_DIRECTOR', label: 'Regional Director', icon: ShieldCheck, scopeText: 'Southern Region' },
+  { role: 'ADMIN', label: 'System Admin', icon: Sliders, scopeText: 'System configuration' },
+];
 
-  const [usernameOrEmail, setUsernameOrEmail] = useState<string>('rd.dagnachew@bank.et');
+export const LoginPage: React.FC = () => {
+  const { login, theme, toggleTheme } = useApp();
+
+  const [directory, setDirectory] = useState<User[]>([]);
+  const [dirLoading, setDirLoading] = useState(true);
+
+  const [usernameOrEmail, setUsernameOrEmail] = useState<string>('');
   const [password, setPassword] = useState<string>(DEMO_PASSWORD_HINT);
   const [showPassword, setShowPassword] = useState<boolean>(false);
-  const [selectedRoleId, setSelectedRoleId] = useState<number>(2);
+  const [selectedRoleId, setSelectedRoleId] = useState<number | null>(null);
   const [isLoading, setIsLoading] = useState<boolean>(false);
 
-  const quickRoles: QuickRoleItem[] = [
-    {
-      role: 'BRANCH_MANAGER',
-      roleTitle: 'Branch Manager',
-      userId: 1,
-      userName: 'e.g. Hawassa Branch',
-      userEmail: '191932',
-      scopeText: 'Login: your branch code',
-      icon: Building2,
-    },
-    {
-      role: 'AREA_MANAGER',
-      roleTitle: 'Area Manager',
-      userId: 2,
-      userName: 'Habtamu',
-      userEmail: 'area-01',
-      scopeText: 'Login: area-01 … area-03',
-      icon: Briefcase,
-    },
-    {
-      role: 'AREA_CLUSTER',
-      roleTitle: 'Cluster Officer',
-      userId: 3,
-      userName: 'Segni',
-      userEmail: 'cl-01',
-      scopeText: 'Login: cl-01 … cl-11',
-      icon: Users,
-    },
-    {
-      role: 'REGIONAL_DIRECTOR',
-      roleTitle: 'Regional Director',
-      userId: 4,
-      userName: 'Dr. Dagnachew Assefa',
-      userEmail: 'rd.dagnachew',
-      scopeText: 'Southern Region (99 Branches)',
-      icon: ShieldCheck,
-    },
-    {
-      role: 'ADMIN',
-      roleTitle: 'System Admin',
-      userId: 5,
-      userName: 'Solomon Bekele',
-      userEmail: 'admin',
-      scopeText: 'System Configuration',
-      icon: Sliders,
-    },
-  ];
+  useEffect(() => {
+    let cancelled = false;
+    (async () => {
+      try {
+        const res = await fetch('/api/directory');
+        const data = await res.json();
+        if (!cancelled && Array.isArray(data.users)) setDirectory(data.users);
+      } catch {
+        /* keep empty — fallback tiles below still allow manual sign-in */
+      } finally {
+        if (!cancelled) setDirLoading(false);
+      }
+    })();
+    return () => { cancelled = true; };
+  }, []);
+
+  // Build the quick-login tiles from the real user directory so names always match the admin table.
+  const quickRoles: QuickRoleItem[] = useMemo(() => {
+    return ROLE_QUICK
+      .map(rq => {
+        const u = directory.find(x => x.role === rq.role && x.isActive) || directory.find(x => x.role === rq.role);
+        if (!u) return null;
+        return {
+          role: rq.role,
+          roleTitle: rq.label,
+          userId: u.id,
+          userName: u.fullName,
+          loginKey: u.username,
+          scopeText: rq.scopeText,
+          icon: rq.icon,
+        } as QuickRoleItem;
+      })
+      .filter((x): x is QuickRoleItem => x !== null);
+  }, [directory]);
+
+  // Default the selection to the Regional Director tile once the directory loads.
+  useEffect(() => {
+    if (selectedRoleId === null && quickRoles.length > 0) {
+      const rd = quickRoles.find(r => r.role === 'REGIONAL_DIRECTOR') || quickRoles[0];
+      setSelectedRoleId(rd.userId);
+      setUsernameOrEmail(rd.loginKey);
+    }
+  }, [quickRoles, selectedRoleId]);
 
   const handleSelectRole = (roleItem: QuickRoleItem) => {
     setSelectedRoleId(roleItem.userId);
-    setUsernameOrEmail(roleItem.userEmail);
+    setUsernameOrEmail(roleItem.loginKey);
     setPassword(DEMO_PASSWORD_HINT);
   };
 
   const handleDirectLogin = (roleItem: QuickRoleItem) => {
     setSelectedRoleId(roleItem.userId);
-    setUsernameOrEmail(roleItem.userEmail);
-    doLogin(roleItem.userEmail, DEMO_PASSWORD_HINT);
+    setUsernameOrEmail(roleItem.loginKey);
+    doLogin(roleItem.loginKey, DEMO_PASSWORD_HINT);
   };
 
   const doLogin = async (u: string, p: string) => {
@@ -111,6 +119,8 @@ export const LoginPage: React.FC = () => {
     e.preventDefault();
     doLogin(usernameOrEmail, password);
   };
+
+  const selected = quickRoles.find(r => r.userId === selectedRoleId) || null;
 
   return (
     <div className="min-h-screen bg-[#f7f8fa] dark:bg-slate-950 text-slate-900 dark:text-slate-100 flex flex-col font-sans">
@@ -166,64 +176,66 @@ export const LoginPage: React.FC = () => {
               <span className="text-[11px] text-slate-400 font-medium">One click · demo password filled</span>
             </div>
 
-            <div className="border border-slate-100 dark:border-slate-800 rounded-lg divide-y divide-slate-100 dark:divide-slate-800 overflow-hidden">
-              {quickRoles.map((r) => {
-                const Icon = r.icon;
-                const isSelected = selectedRoleId === r.userId;
-                const userObj = allUsers.find(u => u.id === r.userId);
+            {dirLoading ? (
+              <div className="py-8 text-center text-xs text-slate-400">Loading accounts…</div>
+            ) : quickRoles.length === 0 ? (
+              <div className="py-8 text-center text-xs text-slate-400">No accounts found — use the form on the right.</div>
+            ) : (
+              <div className="border border-slate-100 dark:border-slate-800 rounded-lg divide-y divide-slate-100 dark:divide-slate-800 overflow-hidden">
+                {quickRoles.map((r) => {
+                  const Icon = r.icon;
+                  const isSelected = selectedRoleId === r.userId;
 
-                return (
-                  <div
-                    key={r.role}
-                    onClick={() => handleSelectRole(r)}
-                    className={`relative flex items-center justify-between gap-3 pl-5 pr-3 py-2.5 cursor-pointer transition ${
-                      isSelected
-                        ? 'bg-slate-50 dark:bg-slate-800/60'
-                        : 'hover:bg-slate-50/70 dark:hover:bg-slate-800/40'
-                    }`}
-                  >
-                    {isSelected && <span className="absolute left-0 top-0 bottom-0 w-[3px] bg-blue-600" />}
-
-                    <div className="flex items-center gap-3 min-w-0">
-                      <div className={`w-9 h-9 shrink-0 flex items-center justify-center rounded-lg border transition ${
+                  return (
+                    <div
+                      key={r.role}
+                      onClick={() => handleSelectRole(r)}
+                      className={`relative flex items-center justify-between gap-3 pl-5 pr-3 py-2.5 cursor-pointer transition ${
                         isSelected
-                          ? 'bg-slate-900 dark:bg-blue-600 border-slate-900 dark:border-blue-600 text-white'
-                          : 'bg-white dark:bg-slate-900 border-slate-200/80 dark:border-slate-700 text-slate-400'
-                      }`}>
-                        <Icon className="w-4 h-4" />
-                      </div>
-                      <div className="min-w-0 leading-tight">
-                        <h4 className={`text-[13px] font-bold truncate ${isSelected ? 'text-slate-900 dark:text-white' : 'text-slate-800 dark:text-slate-200'}`}>
-                          {r.roleTitle}
-                        </h4>
-                        <p className="text-[11px] text-slate-400 truncate mt-0.5">
-                          {r.userName} · {r.scopeText}
-                        </p>
-                      </div>
-                    </div>
-
-                    <button
-                      type="button"
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        setSelectedRoleId(r.userId);
-                        setUsernameOrEmail(r.userEmail);
-                        setPassword(DEMO_PASSWORD_HINT);
-                        doLogin(r.userEmail, DEMO_PASSWORD_HINT);
-                      }}
-                      className={`shrink-0 h-8 pl-3 pr-2.5 flex items-center gap-1 text-[11px] font-bold rounded-lg transition cursor-pointer ${
-                        isSelected
-                          ? 'bg-slate-900 dark:bg-blue-600 text-white hover:bg-slate-800 dark:hover:bg-blue-700'
-                          : 'text-slate-500 dark:text-slate-400 border border-slate-200/80 dark:border-slate-700 hover:border-slate-300 dark:hover:border-slate-600 hover:text-slate-800 dark:hover:text-slate-200'
+                          ? 'bg-slate-50 dark:bg-slate-800/60'
+                          : 'hover:bg-slate-50/70 dark:hover:bg-slate-800/40'
                       }`}
                     >
-                      Sign In
-                      <ChevronRight className="w-3 h-3" />
-                    </button>
-                  </div>
-                );
-              })}
-            </div>
+                      {isSelected && <span className="absolute left-0 top-0 bottom-0 w-[3px] bg-blue-600" />}
+
+                      <div className="flex items-center gap-3 min-w-0">
+                        <div className={`w-9 h-9 shrink-0 flex items-center justify-center rounded-lg border transition ${
+                          isSelected
+                            ? 'bg-slate-900 dark:bg-blue-600 border-slate-900 dark:border-blue-600 text-white'
+                            : 'bg-white dark:bg-slate-900 border-slate-200/80 dark:border-slate-700 text-slate-400'
+                        }`}>
+                          <Icon className="w-4 h-4" />
+                        </div>
+                        <div className="min-w-0 leading-tight">
+                          <h4 className={`text-[13px] font-bold truncate ${isSelected ? 'text-slate-900 dark:text-white' : 'text-slate-800 dark:text-slate-200'}`}>
+                            {r.roleTitle}
+                          </h4>
+                          <p className="text-[11px] text-slate-400 truncate mt-0.5">
+                            {r.userName} · {r.scopeText}
+                          </p>
+                        </div>
+                      </div>
+
+                      <button
+                        type="button"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          handleDirectLogin(r);
+                        }}
+                        className={`shrink-0 h-8 pl-3 pr-2.5 flex items-center gap-1 text-[11px] font-bold rounded-lg transition cursor-pointer ${
+                          isSelected
+                            ? 'bg-slate-900 dark:bg-blue-600 text-white hover:bg-slate-800 dark:hover:bg-blue-700'
+                            : 'text-slate-500 dark:text-slate-400 border border-slate-200/80 dark:border-slate-700 hover:border-slate-300 dark:hover:border-slate-600 hover:text-slate-800 dark:hover:text-slate-200'
+                        }`}
+                      >
+                        Sign In
+                        <ChevronRight className="w-3 h-3" />
+                      </button>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
 
             <div className="flex items-center justify-between pt-3.5 mt-3.5 border-t border-dashed border-slate-200 dark:border-slate-700 text-[11px] text-slate-400">
               <span>Active Cycle: <strong className="font-semibold text-slate-500 dark:text-slate-400">Week 34</strong></span>
@@ -291,24 +303,21 @@ export const LoginPage: React.FC = () => {
                 </div>
               </div>
 
-              {(() => {
-                const preview = quickRoles.find(r => r.userId === selectedRoleId);
-                return preview ? (
-                  <div className="flex items-center gap-2.5 border border-slate-100 dark:border-slate-800 bg-slate-50/80 dark:bg-slate-800/50 rounded-lg py-2.5 pl-3 pr-3">
-                    <span className="w-8 h-8 rounded-lg bg-slate-900 dark:bg-blue-600 flex items-center justify-center text-white text-[10px] font-bold tracking-wide shrink-0">
-                      {preview.roleTitle.split(' ').map(n => n.charAt(0)).slice(0, 2).join('').toUpperCase()}
-                    </span>
-                    <div className="min-w-0 leading-tight">
-                      <div className="text-xs font-bold text-slate-800 dark:text-slate-200 truncate">
-                        {preview.roleTitle}
-                      </div>
-                      <div className="text-[10px] text-slate-400 mt-0.5">
-                        {preview.userEmail} · ready
-                      </div>
+              {selected && (
+                <div className="flex items-center gap-2.5 border border-slate-100 dark:border-slate-800 bg-slate-50/80 dark:bg-slate-800/50 rounded-lg py-2.5 pl-3 pr-3">
+                  <span className="w-8 h-8 rounded-lg bg-slate-900 dark:bg-blue-600 flex items-center justify-center text-white text-[10px] font-bold tracking-wide shrink-0">
+                    {selected.roleTitle.split(' ').map(n => n.charAt(0)).slice(0, 2).join('').toUpperCase()}
+                  </span>
+                  <div className="min-w-0 leading-tight">
+                    <div className="text-xs font-bold text-slate-800 dark:text-slate-200 truncate">
+                      {selected.roleTitle}
+                    </div>
+                    <div className="text-[10px] text-slate-400 mt-0.5">
+                      {selected.loginKey} · ready
                     </div>
                   </div>
-                ) : null;
-              })()}
+                </div>
+              )}
 
               <button
                 id="login-submit-btn"

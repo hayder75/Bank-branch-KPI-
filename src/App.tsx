@@ -1,17 +1,29 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, lazy, Suspense } from 'react';
 import { AppProvider, useApp } from './context/AppContext';
 import { Sidebar } from './components/Sidebar';
 import { TopNavbar } from './components/TopNavbar';
 import { LoginPage } from './components/LoginPage';
-import { RegionalDirectorView } from './components/RegionalDirectorView';
-import { BranchManagerView } from './components/BranchManagerView';
-import { SupervisorView } from './components/SupervisorView';
-import { AdminView } from './components/AdminView';
-import { ReportsView } from './components/ReportsView';
-import { AuditTrailView } from './components/AuditTrailView';
-import { PromiseCalendarView } from './components/PromiseCalendarView';
-import { UploadCbsView } from './components/UploadCbsView';
-import { PromiseTrackerView } from './components/PromiseTrackerView';
+const LazyRegionalDirectorView = lazy(() => import('./components/RegionalDirectorView').then(m => ({ default: m.RegionalDirectorView })));
+const LazyBranchManagerView = lazy(() => import('./components/BranchManagerView').then(m => ({ default: m.BranchManagerView })));
+const LazySupervisorView = lazy(() => import('./components/SupervisorView').then(m => ({ default: m.SupervisorView })));
+const LazyAdminView = lazy(() => import('./components/AdminView').then(m => ({ default: m.AdminView })));
+const LazyReportsView = lazy(() => import('./components/ReportsView').then(m => ({ default: m.ReportsView })));
+const LazyAuditTrailView = lazy(() => import('./components/AuditTrailView').then(m => ({ default: m.AuditTrailView })));
+const LazyPromiseCalendarView = lazy(() => import('./components/PromiseCalendarView').then(m => ({ default: m.PromiseCalendarView })));
+const LazyUploadCbsView = lazy(() => import('./components/UploadCbsView').then(m => ({ default: m.UploadCbsView })));
+const LazyPromiseTrackerView = lazy(() => import('./components/PromiseTrackerView').then(m => ({ default: m.PromiseTrackerView })));
+const LazyClusterManagerView = lazy(() => import('./components/ClusterManagerView').then(m => ({ default: m.ClusterManagerView })));
+const LazyMyProfileView = lazy(() => import('./components/MyProfileView').then(m => ({ default: m.MyProfileView })));
+const LazyBranchManagerProfilesView = lazy(() => import('./components/BranchManagerProfilesView').then(m => ({ default: m.BranchManagerProfilesView })));
+const LazyAreaManagerView = lazy(() => import('./components/AreaManagerView').then(m => ({ default: m.AreaManagerView })));
+const LazyClusterProfileView = lazy(() => import('./components/ClusterProfileView').then(m => ({ default: m.ClusterProfileView })));
+const LazyBranchOversightView = lazy(() => import('./components/BranchOversightView').then(m => ({ default: m.BranchOversightView })));
+
+const TabLoader: React.FC = () => (
+  <div className="flex items-center justify-center py-20">
+    <span className="w-8 h-8 border-2 border-slate-300 border-t-blue-600 rounded-full animate-spin" />
+  </div>
+);
 import { MobileDeviceFrame } from './components/MobileDeviceFrame';
 import { CheckCircle2, AlertCircle, ShieldAlert, ArrowRight } from 'lucide-react';
 import { getRoleConfig, isTabAllowed } from './utils/rolePermissions';
@@ -97,27 +109,39 @@ const MainContent: React.FC = () => {
 
     switch (activeTab) {
       case 'dashboard':
-        return <RegionalDirectorView />;
+        return <LazyRegionalDirectorView />;
       case 'branch-portal':
-        return <BranchManagerView />;
+        return <LazyBranchManagerView />;
       case 'supervisor-portal':
-        return <SupervisorView />;
+        return <LazySupervisorView />;
       case 'admin-panel':
-        return <AdminView />;
+        return <LazyAdminView />;
       case 'admin-users':
-        return <AdminView initialSubTab="USERS" />;
+        return <LazyAdminView initialSubTab="USERS" />;
       case 'promise-calendar':
-        return <PromiseCalendarView />;
+        return <LazyPromiseCalendarView />;
       case 'upload-cbs':
-        return <UploadCbsView />;
+        return <LazyUploadCbsView />;
       case 'promise-tracker':
-        return <PromiseTrackerView />;
+        return <LazyPromiseTrackerView />;
+      case 'my-cluster':
+        return <LazyClusterManagerView />;
+      case 'my-profile':
+        return <LazyMyProfileView />;
+      case 'bm-profiles':
+        return <LazyBranchManagerProfilesView />;
+      case 'area-profile':
+        return <LazyAreaManagerView />;
+      case 'cluster-profile':
+        return <LazyClusterProfileView />;
+      case 'branch-oversight':
+        return <LazyBranchOversightView />;
       case 'reports':
-        return <ReportsView />;
+        return <LazyReportsView />;
       case 'audit-trail':
-        return <AuditTrailView />;
+        return <LazyAuditTrailView />;
       default:
-        return <BranchManagerView />;
+        return <LazyBranchManagerView />;
     }
   };
 
@@ -141,7 +165,9 @@ const MainContent: React.FC = () => {
         {/* Dynamic Portal View Container */}
         <main className="flex-1 w-full p-3 sm:p-5">
           <MobileDeviceFrame>
-            {renderActiveTab()}
+            <Suspense fallback={<TabLoader />}>
+              {renderActiveTab()}
+            </Suspense>
           </MobileDeviceFrame>
         </main>
 

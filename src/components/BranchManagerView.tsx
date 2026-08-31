@@ -18,6 +18,7 @@ export const BranchManagerView: React.FC = () => {
   const {
     currentUser,
     promiseKpiRecords,
+    promisePlans,
     branches,
     selectedDrillDownBranchId,
     setSelectedDrillDownBranchId,
@@ -68,6 +69,16 @@ export const BranchManagerView: React.FC = () => {
     return m;
   }, [visibleDays]);
   const planIsClosed = derivePlanStatus({ startDate: winRange.startDate, endDate: winRange.endDate }) === 'Closed';
+
+  // Submitted windows (for calendar green-fill)
+  const filledMonths = useMemo(
+    () => promisePlans.filter(p => p.branchId === currentBranch.id && p.periodType === 'MONTHLY').map(p => p.startDate),
+    [promisePlans, currentBranch.id]
+  );
+  const filledWeeks = useMemo(
+    () => promisePlans.filter(p => p.branchId === currentBranch.id && p.periodType === 'WEEKLY').map(p => p.startDate),
+    [promisePlans, currentBranch.id]
+  );
 
   // Precise totals for the strip
   const totals = useMemo(() => ({
@@ -128,6 +139,8 @@ export const BranchManagerView: React.FC = () => {
         windowType={promiseWindowType}
         onPick={setPromiseAnchorDate}
         onToggleWindow={setPromiseWindowType}
+        filledMonths={filledMonths}
+        filledWeeks={filledWeeks}
       />
 
       {/* Empty state */}
@@ -173,7 +186,7 @@ export const BranchManagerView: React.FC = () => {
                     <h4 className="text-xs font-bold text-slate-900 dark:text-white truncate">{r.kpi.name}</h4>
                     <button
                       onClick={() => setRevisionRecord(r)}
-                      disabled={planIsClosed}
+                      disabled={records.length > 0}
                       className="shrink-0 h-7 px-2 text-[11px] font-bold rounded-md bg-slate-50 dark:bg-slate-800 text-slate-500 hover:text-slate-800 dark:hover:text-slate-200 border border-slate-200/80 dark:border-slate-700 transition inline-flex items-center gap-1 cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
                     >
                       <Edit3 className="w-3 h-3" />Revise

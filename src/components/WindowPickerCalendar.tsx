@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import { ChevronLeft, ChevronRight, Sun } from 'lucide-react';
 import {
   toISODate, fromISODate, todayISO, isSunday,
-  resolvePeriodRange, workingDaysBetween,
+  resolvePeriodRange, workingDaysBetween, startOfMonth, startOfWeek,
 } from '../utils/promiseEngine';
 import { PromisePeriodType } from '../types';
 
@@ -12,16 +12,21 @@ interface WindowPickerCalendarProps {
   /** Clicking a day re-anchors the dashboard window to that day's week/month. */
   onPick: (anchorDate: string) => void;
   onToggleWindow: (type: PromisePeriodType) => void;
+  /** Dates that already have a submitted promise — shaded green. */
+  filledMonths?: string[];
+  filledWeeks?: string[];
 }
 
 /** Compact calendar used on dashboards: click a date and every chart below
  *  switches to that week's (or month's) promise data. Sundays excluded. */
 export const WindowPickerCalendar: React.FC<WindowPickerCalendarProps> = ({
-  anchorDate, windowType, onPick, onToggleWindow,
+  anchorDate, windowType, onPick, onToggleWindow, filledMonths, filledWeeks,
 }) => {
   const today = todayISO();
   const [viewYear, setViewYear] = useState(fromISODate(anchorDate).getFullYear());
   const [viewMonth, setViewMonth] = useState(fromISODate(anchorDate).getMonth());
+  const fmSet = new Set(filledMonths || []);
+  const fwSet = new Set(filledWeeks || []);
 
   const range = resolvePeriodRange(anchorDate, windowType);
   const wdays = new Set(workingDaysBetween(range.startDate, range.endDate));
@@ -43,24 +48,23 @@ export const WindowPickerCalendar: React.FC<WindowPickerCalendarProps> = ({
     <div className="bg-white dark:bg-slate-900 rounded-xl border border-slate-200/80 dark:border-slate-800 shadow-card p-3.5 flex flex-col sm:flex-row sm:items-center gap-3">
       {/* Toggle + label */}
       <div className="flex items-center gap-2.5 shrink-0">
-        <div className="inline-flex bg-slate-100 dark:bg-slate-800 rounded-lg p-0.5">
+        <div className="inline-flex bg-slate-100 dark:bg-slate-800 rounded-lg p-1 gap-1">
           {(['WEEKLY', 'MONTHLY'] as PromisePeriodType[]).map(w => (
             <button
               key={w}
               onClick={() => onToggleWindow(w)}
-              className={`px-2.5 py-1.5 rounded-md text-[12px] font-bold transition cursor-pointer ${
+              className={`px-4 py-2 rounded-md text-[13px] font-bold transition cursor-pointer ${
                 windowType === w ? 'bg-white dark:bg-slate-900 shadow-sm text-blue-600' : 'text-slate-400 hover:text-slate-600'
               }`}
             >
-              {w === 'WEEKLY' ? 'Weekly' : 'Monthly'}
+              {w === 'WEEKLY' ? 'Promise Weekly' : 'Promise Monthly'}
             </button>
           ))}
         </div>
-        <div className="hidden md:block text-[11px] leading-tight text-slate-400 font-semibold uppercase tracking-wide">
-          <span className="block">Selected window</span>
-          <span className="block text-slate-600 dark:text-slate-300 normal-case text-[12px]">
-            {range.startDate} → {range.endDate} · {wdays.size} working days
-          </span>
+        <div className="hidden md:flex flex-col gap-0.5 px-3 py-1.5 rounded-lg bg-blue-600 text-white shadow-sm shrink-0">
+          <span className="text-[10px] font-bold uppercase tracking-wider opacity-80">Selected window</span>
+          <span className="text-[15px] font-extrabold tabular-nums leading-tight">{range.startDate} → {range.endDate}</span>
+          <span className="text-[11px] font-semibold opacity-90">{wdays.size} working days</span>
         </div>
       </div>
 
@@ -92,6 +96,7 @@ export const WindowPickerCalendar: React.FC<WindowPickerCalendarProps> = ({
             const isAnchorInWindow = anchorDate >= range.startDate && anchorDate <= range.endDate;
             const isToday = iso === today;
             const past = iso < today;
+            const isFilled = fmSet.has(startOfMonth(iso)) || fwSet.has(startOfWeek(iso));
 
             return (
               <button
@@ -104,12 +109,14 @@ export const WindowPickerCalendar: React.FC<WindowPickerCalendarProps> = ({
                     ? 'bg-slate-50 dark:bg-slate-950 text-slate-300 dark:text-slate-700'
                     : iso === anchorDate
                     ? 'bg-blue-600 text-white shadow-sm hover:bg-blue-700'
+                    : isFilled
+                    ? 'bg-emerald-100 dark:bg-emerald-900/40 text-emerald-700 dark:text-emerald-300'
                     : inWindow && isAnchorInWindow
                     ? 'bg-blue-50 dark:bg-blue-950/40 text-blue-500 dark:text-blue-300 border border-dashed border-blue-300 dark:border-blue-800'
                     : past
                     ? 'bg-slate-50 dark:bg-slate-900 text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 border border-slate-100 dark:border-slate-800'
                     : 'bg-white dark:bg-slate-900 text-slate-500 hover:bg-blue-50 dark:hover:bg-slate-800 border border-slate-200/70 dark:border-slate-800'
-                } ${isToday && !inWindow ? 'ring-1 ring-blue-400' : ''}`}
+                } ${isToday && iso !== anchorDate && !isFilled ? 'ring-2 ring-blue-500 text-blue-700 dark:text-blue-300' : ''}`}
               >
                 {i + 1}
                 {sunday && <Sun className="w-2 h-2 absolute top-0.5 right-0.5 text-slate-300 dark:text-slate-700" />}

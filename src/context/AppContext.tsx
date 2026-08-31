@@ -9,7 +9,7 @@ import {
 import { computeBranchKpiRecord } from '../utils/calculations';
 import {
   computePlanPerformance, resolvePeriodRange, workingDaysBetween,
-  roundMoney, todayISO, fromISODate,
+  roundMoney, todayISO, fromISODate, startOfMonth, endOfMonth, startOfWeek,
 } from '../utils/promiseEngine';
 
 // ================= API helper =================
@@ -39,12 +39,30 @@ interface AppContextType {
   updateUser: (id: number, patch: { isActive?: boolean; password?: string; fullName?: string; phone?: string; username?: string; email?: string }) => Promise<void>;
   deleteUser: (id: number) => Promise<boolean>;
 
+  // Self profile
+  updateProfile: (patch: { fullName?: string; email?: string; phone?: string }) => Promise<void>;
+  uploadAvatar: (file: File, userId?: number) => Promise<string>;
+
   // Org hierarchy
   areas: Area[];
   clusters: Cluster[];
   branches: Branch[];
   updateBranch: (branch: Branch) => void;
   addBranch: (branch: Omit<Branch, 'id'>) => void;
+  deleteBranch: (id: number) => void;
+  addArea: (area: { name: string; code?: string; description?: string; managerUserId?: number }) => Promise<void>;
+  updateArea: (id: number, patch: Partial<Area>) => Promise<void>;
+  deleteArea: (id: number) => Promise<void>;
+  addCluster: (cluster: { areaId: number; name: string; code?: string; officerUserId?: number }) => Promise<void>;
+  updateCluster: (id: number, patch: Partial<Cluster>) => Promise<void>;
+  deleteCluster: (id: number) => Promise<void>;
+  uploadBranchPhoto: (branchId: number, file: File) => Promise<string>;
+  deleteBranchPhoto: (branchId: number) => void;
+  uploadAreaPhoto: (areaId: number, file: File) => Promise<string>;
+  deleteAreaPhoto: (areaId: number) => void;
+  uploadClusterPhoto: (clusterId: number, file: File) => Promise<string>;
+  deleteClusterPhoto: (clusterId: number) => void;
+  deleteAvatar: () => void;
 
   // KPIs
   kpis: KpiDefinition[];
@@ -72,7 +90,7 @@ interface AppContextType {
   cbsActuals: CbsDailyActual[];
   cbsUploads: CbsUploadBatch[];
   uploadCbsBatch: (input: { fileName: string; rows: CbsUploadRow[] }) => Promise<{ acceptedCount: number; rejected: CbsRowError[] }>;
-  deleteCbsBatch: (batchId: number) => Promise<void>;
+  getCbsActuals: (from: string, to: string) => Promise<{ date: string; branchId: number; kpiId: number; amount: number }[]>;
   promisePerformance: PromisePlanPerformance[];
 
   // Selected promise window
@@ -81,6 +99,9 @@ interface AppContextType {
   promiseWindowType: PromisePeriodType;
   setPromiseWindowType: (t: PromisePeriodType) => void;
   promiseKpiRecords: CalculatedBranchKpi[];
+
+  // Static June baseline (master snapshot) per branch
+  juneBaseline: Record<number, number>;
 
   // UI state
   activeTab: string;
@@ -101,6 +122,7 @@ interface AppContextType {
   toastMessage: { text: string; type: 'success' | 'info' | 'warning' } | null;
   showToast: (text: string, type?: 'success' | 'info' | 'warning') => void;
   resetDemoData: () => void;
+  seedDemoData: () => void;
 }
 
 const AppContext = createContext<AppContextType | undefined>(undefined);
@@ -134,6 +156,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const [kpis, setKpis] = useState<KpiDefinition[]>([]);
   const [thresholds, setThresholds] = useState<ThresholdConfig>(DEFAULT_THRESHOLDS);
   const [auditLogs, setAuditLogs] = useState<AuditLog[]>([]);
+  const [juneBaseline, setJuneBaseline] = useState<Record<number, number>>({});
   const [notes, setNotes] = useState<ProgressNote[]>([]);
   const [histories, setHistories] = useState<CommitmentHistory[]>([]);
   const [promisePlans, setPromisePlans] = useState<PromisePlan[]>([]);
@@ -158,10 +181,11 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   // ---- fetch helper ----
   const apiFetch = async (path: string, options: RequestInit = {}) => {
     const token = getToken();
+    const isForm = typeof FormData !== 'undefined' && options.body instanceof FormData;
     const res = await fetch(`${API}${path}`, {
       ...options,
       headers: {
-        'Content-Type': 'application/json',
+        ...(isForm ? {} : { 'Content-Type': 'application/json' }),
         ...(token ? { Authorization: `Bearer ${token}` } : {}),
         ...(options.headers || {}),
       },
@@ -206,6 +230,30 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     setCbsActuals(data.cbsActuals);
     setCbsUploads(data.cbsUploads);
     persistSession(data.user);
+
+    // Default the reporting window to the most recent week/month that actually
+    // has promise data, so dashboards are never blank just because the viewer's
+    // clock differs from the server's. Only overrides when the current selection
+    // (saved anchor or browser "today") has no plans for the selected window.
+    try {
+      const savedAnchor = localStorage.getItem('kpi_anchor');
+      const anchorToCheck = savedAnchor || todayISO();
+      const curRange = resolvePeriodRange(anchorToCheck, promiseWindowType);
+      const curHasData = (data.promisePlans || []).some(
+        p => p.startDate === curRange.startDate && p.endDate === curRange.endDate
+      );
+      if (!curHasData && (data.promisePlans || []).length) {
+        let latestWeek: string | null = null;
+        let latestMonth: string | null = null;
+        for (const p of data.promisePlans) {
+          if (p.periodType === 'WEEKLY') { if (!latestWeek || p.startDate > latestWeek) latestWeek = p.startDate; }
+          else if (p.periodType === 'MONTHLY') { if (!latestMonth || p.startDate > latestMonth) latestMonth = p.startDate; }
+        }
+        if (latestWeek) setPromiseAnchorDateState(latestWeek);
+        else if (latestMonth) { setPromiseAnchorDateState(latestMonth); setPromiseWindowType('MONTHLY'); }
+      }
+    } catch {}
+
     setDataReady(true);
   };
 
@@ -304,13 +352,38 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     }
   };
 
+  // ---- self profile ----
+  const updateProfile = async (patch: { fullName?: string; email?: string; phone?: string }) => {
+    try {
+      const data = await apiFetch('/profile', { method: 'PATCH', body: JSON.stringify(patch) });
+      setCurrentUser(data.user);
+      persistSession(data.user);
+      setAllUsers(prev => prev.map(u => (u.id === data.user.id ? data.user : u)));
+      showToast('Profile updated.', 'success');
+    } catch (e: any) { showToast(e.message, 'warning'); }
+  };
+
+  const uploadAvatar = async (file: File, userId?: number) => {
+    const form = new FormData();
+    form.append('file', file);
+    if (userId) form.append('userId', String(userId));
+    const data = await apiFetch('/profile/avatar', { method: 'POST', body: form });
+    if (data.user) {
+      setCurrentUser(data.user);
+      persistSession(data.user);
+      setAllUsers(prev => prev.map(u => (u.id === data.user.id ? data.user : u)));
+    }
+    return data.url;
+  };
+
   // ---- org mutations ----
   const updateBranch = async (updated: Branch) => {
     try {
       const data = await apiFetch(`/branches/${updated.id}`, {
         method: 'PATCH',
         body: JSON.stringify({
-          name: updated.name, code: updated.code, tier: updated.tier,
+          name: updated.name, code: updated.code, areaId: updated.areaId, clusterId: updated.clusterId,
+          tier: updated.tier, city: updated.city,
           managerName: updated.managerName, managerPhone: updated.managerPhone, isActive: updated.isActive,
         }),
       });
@@ -325,6 +398,108 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       setBranches(prev => [...prev, data.branch]);
       showToast(`Branch "${data.branch.name}" created.`, 'success');
     } catch (e: any) { showToast(e.message, 'warning'); }
+  };
+
+  const deleteBranch = async (id: number) => {
+    try {
+      await apiFetch(`/branches/${id}`, { method: 'DELETE' });
+      setBranches(prev => prev.map(b => (b.id === id ? { ...b, isActive: false } : b)));
+      showToast('Branch deactivated.', 'success');
+    } catch (e: any) { showToast(e.message, 'warning'); }
+  };
+
+  const addArea = async (area: { name: string; code?: string; description?: string; managerUserId?: number }) => {
+    try {
+      const data = await apiFetch('/areas', { method: 'POST', body: JSON.stringify(area) });
+      setAreas(prev => [...prev, data.area]);
+      showToast(`Area "${data.area.name}" created.`, 'success');
+    } catch (e: any) { showToast(e.message, 'warning'); }
+  };
+
+  const updateArea = async (id: number, patch: Partial<Area>) => {
+    try {
+      const data = await apiFetch(`/areas/${id}`, { method: 'PATCH', body: JSON.stringify(patch) });
+      setAreas(prev => prev.map(a => (a.id === data.area.id ? data.area : a)));
+      showToast('Area updated.', 'success');
+    } catch (e: any) { showToast(e.message, 'warning'); }
+  };
+
+  const deleteArea = async (id: number) => {
+    try {
+      await apiFetch(`/areas/${id}`, { method: 'DELETE' });
+      setAreas(prev => prev.map(a => (a.id === id ? { ...a, isActive: false } : a)));
+      showToast('Area deactivated.', 'success');
+    } catch (e: any) { showToast(e.message, 'warning'); }
+  };
+
+  const addCluster = async (cluster: { areaId: number; name: string; code?: string; officerUserId?: number }) => {
+    try {
+      const data = await apiFetch('/clusters', { method: 'POST', body: JSON.stringify(cluster) });
+      setClusters(prev => [...prev, data.cluster]);
+      showToast(`Cluster "${data.cluster.name}" created.`, 'success');
+    } catch (e: any) { showToast(e.message, 'warning'); }
+  };
+
+  const updateCluster = async (id: number, patch: Partial<Cluster>) => {
+    try {
+      const data = await apiFetch(`/clusters/${id}`, { method: 'PATCH', body: JSON.stringify(patch) });
+      setClusters(prev => prev.map(c => (c.id === data.cluster.id ? data.cluster : c)));
+      showToast('Cluster updated.', 'success');
+    } catch (e: any) { showToast(e.message, 'warning'); }
+  };
+
+  const deleteCluster = async (id: number) => {
+    try {
+      await apiFetch(`/clusters/${id}`, { method: 'DELETE' });
+      setClusters(prev => prev.map(c => (c.id === id ? { ...c, isActive: false } : c)));
+      showToast('Cluster deactivated.', 'success');
+    } catch (e: any) { showToast(e.message, 'warning'); }
+  };
+
+  const uploadBranchPhoto = async (branchId: number, file: File) => {
+    const form = new FormData();
+    form.append('file', file);
+    const data = await apiFetch(`/branches/${branchId}/photo`, { method: 'POST', body: form });
+    setBranches(prev => prev.map(b => (b.id === branchId ? { ...b, managerPhoto: data.url } : b)));
+    return data.url;
+  };
+
+  const deleteBranchPhoto = async (branchId: number) => {
+    await apiFetch(`/branches/${branchId}/photo`, { method: 'DELETE' });
+    setBranches(prev => prev.map(b => (b.id === branchId ? { ...b, managerPhoto: '' } : b)));
+  };
+
+  const uploadAreaPhoto = async (areaId: number, file: File) => {
+    const form = new FormData();
+    form.append('file', file);
+    const data = await apiFetch(`/areas/${areaId}/photo`, { method: 'POST', body: form });
+    setAreas(prev => prev.map(a => (a.id === areaId ? { ...a, managerPhoto: data.url } : a)));
+    return data.url;
+  };
+
+  const deleteAreaPhoto = async (areaId: number) => {
+    await apiFetch(`/areas/${areaId}/photo`, { method: 'DELETE' });
+    setAreas(prev => prev.map(a => (a.id === areaId ? { ...a, managerPhoto: '' } : a)));
+  };
+
+  const uploadClusterPhoto = async (clusterId: number, file: File) => {
+    const form = new FormData();
+    form.append('file', file);
+    const data = await apiFetch(`/clusters/${clusterId}/photo`, { method: 'POST', body: form });
+    setClusters(prev => prev.map(c => (c.id === clusterId ? { ...c, officerPhoto: data.url } : c)));
+    return data.url;
+  };
+
+  const deleteClusterPhoto = async (clusterId: number) => {
+    await apiFetch(`/clusters/${clusterId}/photo`, { method: 'DELETE' });
+    setClusters(prev => prev.map(c => (c.id === clusterId ? { ...c, officerPhoto: '' } : c)));
+  };
+
+  const deleteAvatar = async () => {
+    const data = await apiFetch('/profile/avatar', { method: 'DELETE' });
+    setCurrentUser(data.user);
+    persistSession(data.user);
+    setAllUsers(prev => prev.map(u => (u.id === data.user.id ? data.user : u)));
   };
 
   // ---- KPI mutations ----
@@ -439,13 +614,9 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     return { acceptedCount: data.acceptedCount, rejected: data.rejected };
   };
 
-  const deleteCbsBatch = async (batchId: number) => {
-    try {
-      await apiFetch(`/cbs/upload/${batchId}`, { method: 'DELETE' });
-      setCbsUploads(prev => prev.filter(b => b.id !== batchId));
-      setCbsActuals(prev => prev.filter(a => a.uploadId !== batchId));
-      showToast('Upload batch removed along with its figures.', 'info');
-    } catch (e: any) { showToast(e.message, 'warning'); }
+  const getCbsActuals: AppContextType['getCbsActuals'] = async (from, to) => {
+    const data = await apiFetch(`/cbs/actuals?from=${encodeURIComponent(from)}&to=${encodeURIComponent(to)}`);
+    return data;
   };
 
   // ---- demo reset ----
@@ -455,6 +626,15 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       const fresh = await apiFetch('/bootstrap');
       applyBootstrap(fresh);
       showToast('All promise/CBS demo data cleared.', 'info');
+    } catch (e: any) { showToast(e.message, 'warning'); }
+  };
+
+  const seedDemoData = async () => {
+    try {
+      await apiFetch('/demo/seed', { method: 'POST' });
+      const fresh = await apiFetch('/bootstrap');
+      applyBootstrap(fresh);
+      showToast('Demo promise/CBS data seeded for last & current month.', 'success');
     } catch (e: any) { showToast(e.message, 'warning'); }
   };
 
@@ -538,6 +718,35 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const promiseKpiRecords = useMemo<CalculatedBranchKpi[]>(() => {
     const range = resolvePeriodRange(promiseAnchorDate, promiseWindowType);
     const out: CalculatedBranchKpi[] = [];
+
+    // Daily entries carry the daily INCREMENT of the running balance
+    // (today's balance − previous available balance), so all downstream
+    // views (pace charts, reports, Mon–Sat tables) show "what the balance
+    // moved that day" instead of the raw balance level.
+    const makeDailyEntries = (branchId: number, kpiId: number, start: string, end: string, commitmentId: number) => {
+      const dailyEntries: Record<DayOfWeek, DailyProgressShim | undefined> = {
+        Monday: undefined, Tuesday: undefined, Wednesday: undefined,
+        Thursday: undefined, Friday: undefined, Saturday: undefined,
+      };
+      const rows = cbsActuals
+        .filter(a => a.branchId === branchId && a.kpiId === kpiId && a.date <= end)
+        .sort((x, y) => (x.date < y.date ? -1 : 1));
+      let prevBal: number | null = null;
+      for (const a of rows) {
+        const inc = prevBal === null ? 0 : a.amount - prevBal;
+        prevBal = a.amount;
+        if (a.date < start) continue; // just establishing the opening balance
+        const dayName = fromISODate(a.date).toLocaleDateString('en-US', { weekday: 'long' }) as DayOfWeek;
+        dailyEntries[dayName] = {
+          id: a.id, commitmentId, entryDate: a.date,
+          dayOfWeek: dayName, dailyValue: inc,
+          submittedByUserId: 0, recordedAt: '',
+        };
+      }
+      return dailyEntries;
+    };
+
+    // Exact-window plans (standalone weekly or monthly)
     promisePlans.forEach(plan => {
       if (plan.startDate !== range.startDate || plan.endDate !== range.endDate) return;
       const kpi = kpis.find(k => k.id === plan.kpiId);
@@ -545,22 +754,6 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       if (!kpi || !branch || !kpi.isActive) return;
 
       const perf = computePlanPerformance(plan, kpi, branch, cbsActuals, thresholds);
-
-      const dailyEntries: Record<DayOfWeek, DailyProgressShim | undefined> = {
-        Monday: undefined, Tuesday: undefined, Wednesday: undefined,
-        Thursday: undefined, Friday: undefined, Saturday: undefined,
-      };
-      cbsActuals.forEach(a => {
-        if (a.branchId !== plan.branchId || a.kpiId !== plan.kpiId) return;
-        if (a.date < plan.startDate || a.date > plan.endDate) return;
-        const dayName = fromISODate(a.date).toLocaleDateString('en-US', { weekday: 'long' }) as DayOfWeek;
-        dailyEntries[dayName] = {
-          id: a.id, commitmentId: plan.id, entryDate: a.date,
-          dayOfWeek: dayName, dailyValue: a.amount,
-          submittedByUserId: 0, recordedAt: '',
-        };
-      });
-
       out.push({
         commitment: {
           id: plan.id, periodId: 0, branchId: plan.branchId, kpiId: plan.kpiId,
@@ -568,7 +761,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
           submittedByUserId: plan.submittedByUserId, submittedAt: plan.createdAt,
           status: 'Submitted',
         },
-        kpi, branch, dailyEntries: dailyEntries as any,
+        kpi, branch, dailyEntries: makeDailyEntries(plan.branchId, plan.kpiId, plan.startDate, plan.endDate, plan.id) as any,
         cumulativeActual: perf.actualToDate,
         achievementPct: perf.achievementPct,
         gap: perf.actualToDate - plan.totalPromised,
@@ -579,6 +772,79 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         history: histories.filter(h => h.commitmentId === plan.id),
       });
     });
+
+    // Derivation
+    if (promiseWindowType === 'WEEKLY') {
+      // Weekly view: a monthly promise is divided across working days into this week
+      const monthStart = startOfMonth(range.startDate), monthEnd = endOfMonth(range.startDate);
+      const weekWD = workingDaysBetween(range.startDate, range.endDate).length;
+      const monthWD = workingDaysBetween(monthStart, monthEnd).length;
+      promisePlans.forEach(plan => {
+        if (plan.periodType !== 'MONTHLY') return;
+        if (plan.startDate !== monthStart || plan.endDate !== monthEnd) return;
+        const kpi = kpis.find(k => k.id === plan.kpiId);
+        const branch = branches.find(b => b.id === plan.branchId);
+        if (!kpi || !branch || !kpi.isActive) return;
+        const hasWeekly = promisePlans.some(p => p.periodType === 'WEEKLY' && p.branchId === plan.branchId && p.kpiId === plan.kpiId && p.startDate === range.startDate && p.endDate === range.endDate);
+        if (hasWeekly) return; // no mixing — standalone weekly wins
+        const derived = monthWD ? (Number(plan.totalPromised) * weekWD) / monthWD : 0;
+        const synth: any = { ...plan, id: plan.id, startDate: range.startDate, endDate: range.endDate, totalPromised: derived };
+        const perf = computePlanPerformance(synth, kpi, branch, cbsActuals, thresholds);
+        out.push({
+          commitment: {
+            id: plan.id, periodId: 0, branchId: plan.branchId, kpiId: plan.kpiId,
+            committedValue: derived,
+            submittedByUserId: plan.submittedByUserId, submittedAt: plan.createdAt,
+            status: 'Submitted',
+          },
+          kpi, branch, dailyEntries: makeDailyEntries(plan.branchId, plan.kpiId, range.startDate, range.endDate, plan.id) as any,
+          cumulativeActual: perf.actualToDate,
+          achievementPct: perf.achievementPct,
+          gap: perf.actualToDate - derived,
+          expectedPacePct: perf.expectedPacePct,
+          paceVariance: perf.variancePct,
+          status: calculateStatus(perf),
+          notes: notes.filter(n => n.commitmentId === plan.id),
+          history: histories.filter(h => h.commitmentId === plan.id),
+        });
+      });
+    } else {
+      // Monthly view: if no monthly but weekly promises exist this month, sum them
+      const monthStart = startOfMonth(range.startDate), monthEnd = endOfMonth(range.startDate);
+      const sums: Record<string, { branchId: number; kpiId: number; total: number }> = {};
+      promisePlans.forEach(p => {
+        if (p.periodType !== 'WEEKLY') return;
+        if (p.startDate < monthStart || p.startDate > monthEnd) return;
+        const k = `${p.branchId}|${p.kpiId}`;
+        if (!sums[k]) sums[k] = { branchId: p.branchId, kpiId: p.kpiId, total: 0 };
+        sums[k].total += Number(p.totalPromised);
+      });
+      Object.values(sums).forEach(s => {
+        const hasMonthly = promisePlans.some(p => p.periodType === 'MONTHLY' && p.branchId === s.branchId && p.kpiId === s.kpiId && p.startDate === monthStart && p.endDate === monthEnd);
+        if (hasMonthly) return;
+        const kpi = kpis.find(k => k.id === s.kpiId);
+        const branch = branches.find(b => b.id === s.branchId);
+        if (!kpi || !branch || !kpi.isActive) return;
+        const synthId = -Math.abs(s.branchId * 1000 + s.kpiId);
+        const synth: any = { startDate: monthStart, endDate: monthEnd, totalPromised: s.total, id: synthId };
+        const perf = computePlanPerformance(synth, kpi, branch, cbsActuals, thresholds);
+        out.push({
+          commitment: {
+            id: synthId, periodId: 0, branchId: s.branchId, kpiId: s.kpiId,
+            committedValue: s.total, submittedByUserId: 0, submittedAt: '', status: 'Submitted',
+          },
+          kpi, branch, dailyEntries: makeDailyEntries(s.branchId, s.kpiId, monthStart, monthEnd, synthId) as any,
+          cumulativeActual: perf.actualToDate,
+          achievementPct: perf.achievementPct,
+          gap: perf.actualToDate - s.total,
+          expectedPacePct: perf.expectedPacePct,
+          paceVariance: perf.variancePct,
+          status: calculateStatus(perf),
+          notes: [], history: [],
+        });
+      });
+    }
+
     return out.sort((a, b) => a.kpi.displayOrder - b.kpi.displayOrder);
   }, [promisePlans, cbsActuals, kpis, branches, notes, histories, thresholds, promiseAnchorDate, promiseWindowType]);
 
@@ -649,6 +915,22 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         branches,
         updateBranch,
         addBranch,
+        deleteBranch,
+        addArea,
+        updateArea,
+        deleteArea,
+        addCluster,
+        updateCluster,
+        deleteCluster,
+        uploadBranchPhoto,
+        deleteBranchPhoto,
+        uploadAreaPhoto,
+        deleteAreaPhoto,
+        uploadClusterPhoto,
+        deleteClusterPhoto,
+        deleteAvatar,
+        updateProfile,
+        uploadAvatar,
         kpis,
         addKpi,
         updateKpi,
@@ -665,8 +947,9 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         addPromisePlan,
         cbsActuals,
         cbsUploads,
+        juneBaseline,
         uploadCbsBatch,
-        deleteCbsBatch,
+        getCbsActuals,
         promisePerformance,
         promiseAnchorDate,
         setPromiseAnchorDate,
@@ -691,6 +974,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         toastMessage,
         showToast,
         resetDemoData,
+        seedDemoData,
       }}
     >
       {children}

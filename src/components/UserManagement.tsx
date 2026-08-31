@@ -227,9 +227,9 @@ export const UserManagement: React.FC = () => {
         ))}
       </div>
 
-      {/* Users table */}
-      <div className="bg-white dark:bg-slate-900 rounded-xl border border-slate-200/80 dark:border-slate-800 overflow-hidden">
-        <table className="w-full text-[11px]">
+      {/* Users table (desktop / tablet) */}
+      <div className="hidden sm:block bg-white dark:bg-slate-900 rounded-xl border border-slate-200/80 dark:border-slate-800 overflow-x-auto">
+        <table className="w-full text-[11px] min-w-[600px]">
           <thead>
             <tr className="bg-slate-50/80 dark:bg-slate-800/60 text-[9px] uppercase tracking-wider font-bold text-slate-400 text-left">
               <th className="py-2 px-2.5">User</th>
@@ -248,11 +248,18 @@ export const UserManagement: React.FC = () => {
                 u.role.includes('ADMIN') ? 'Full system' : 'Whole region';
               const isSelf = u.id === currentUser.id;
               return (
-                <tr key={u.id}>
-                  <td className="py-2 px-2.5 min-w-0">
-                    <span className="block font-bold text-slate-800 dark:text-slate-100 truncate max-w-[140px]">{u.fullName}</span>
-                    <span className="block text-[9px] text-slate-400 truncate max-w-[140px]">{u.email}</span>
-                  </td>
+                 <tr key={u.id}>
+                   <td className="py-2 px-2.5 min-w-0">
+                     <div className="flex items-center gap-2">
+                       <span className="w-8 h-8 rounded-full bg-slate-200 dark:bg-slate-700 flex items-center justify-center text-[10px] font-bold text-slate-600 dark:text-slate-200 overflow-hidden shrink-0">
+                         {u.profilePicture ? <img src={u.profilePicture} alt={u.fullName} className="w-full h-full object-cover" /> : u.fullName.split(' ').map(n => n.charAt(0)).slice(0, 2).join('')}
+                       </span>
+                       <div className="min-w-0">
+                         <span className="block font-bold text-slate-800 dark:text-slate-100 truncate max-w-[140px]">{u.fullName}</span>
+                         <span className="block text-[9px] text-slate-400 truncate max-w-[140px]">{u.email}</span>
+                       </div>
+                     </div>
+                   </td>
                   <td className="py-2 px-2.5 font-mono text-[10px] text-slate-500">@{u.username}</td>
                   <td className="py-2 px-2.5 hidden sm:table-cell">
                     <span className={`px-1.5 py-0.5 rounded text-[9px] font-bold border ${
@@ -316,6 +323,58 @@ export const UserManagement: React.FC = () => {
           </tbody>
         </table>
       </div>
+
+      {/* Users cards (mobile) */}
+      <div className="sm:hidden space-y-2">
+        {filteredUsers.map(u => {
+          const scope =
+            u.role === 'AREA_MANAGER' ? areas.find(a => a.id === u.assignedAreaId)?.name :
+            ['AREA_CLUSTER', 'CLUSTER_OFFICER'].includes(u.role) ? clusters.find(c => c.id === u.assignedClusterId)?.name :
+            u.role === 'BRANCH_MANAGER' ? branches.find(b => b.id === u.assignedBranchId)?.name :
+            u.role.includes('ADMIN') ? 'Full system' : 'Whole region';
+          const isSelf = u.id === currentUser.id;
+          const roleLabel = (ROLE_OPTIONS.find(r => r.value === u.role)?.label || u.role).replace(' System', '');
+          return (
+            <div key={u.id} className="bg-white dark:bg-slate-900 rounded-xl border border-slate-200/80 dark:border-slate-800 p-3 space-y-2">
+              <div className="flex items-start justify-between gap-2">
+               <div className="min-w-0 flex items-center gap-2">
+                 <span className="w-9 h-9 rounded-full bg-slate-200 dark:bg-slate-700 flex items-center justify-center text-[10px] font-bold text-slate-600 dark:text-slate-200 overflow-hidden shrink-0">
+                   {u.profilePicture ? <img src={u.profilePicture} alt={u.fullName} className="w-full h-full object-cover" /> : u.fullName.split(' ').map(n => n.charAt(0)).slice(0, 2).join('')}
+                 </span>
+                 <div className="min-w-0">
+                   <div className="font-bold text-slate-800 dark:text-slate-100 truncate">{u.fullName}</div>
+                   <div className="text-[11px] text-slate-400 truncate">@{u.username} · {u.email}</div>
+                 </div>
+               </div>
+                <span className={`shrink-0 px-1.5 py-0.5 rounded text-[9px] font-bold border ${
+                  u.role.includes('ADMIN') ? 'bg-purple-50 text-purple-700 border-purple-200 dark:bg-purple-950/40 dark:text-purple-300 dark:border-purple-800'
+                  : u.role === 'REGIONAL_DIRECTOR' ? 'bg-blue-50 text-blue-700 border-blue-200 dark:bg-blue-950/40 dark:text-blue-300 dark:border-blue-800'
+                  : ['AREA_MANAGER', 'AREA_CLUSTER', 'CLUSTER_OFFICER'].includes(u.role) ? 'bg-emerald-50 text-emerald-700 border-emerald-200 dark:bg-emerald-950/40 dark:text-emerald-300 dark:border-emerald-800'
+                  : 'bg-amber-50 text-amber-700 border-amber-200 dark:bg-amber-950/40 dark:text-amber-300 dark:border-amber-800'
+                }`}>{roleLabel}</span>
+              </div>
+              <div className="text-[11px] text-slate-500">Scope: {scope || '—'}</div>
+              {isSelf ? (
+                <div className="inline-flex items-center gap-1 text-[10px] font-bold text-slate-400"><ShieldCheck className="w-3.5 h-3.5" /> This is you</div>
+              ) : (
+                <div className="flex flex-wrap gap-1.5">
+                  <button onClick={() => openEdit(u)} className="inline-flex items-center gap-1 px-2 py-1.5 rounded-lg text-[11px] font-semibold text-slate-600 dark:text-slate-300 bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 cursor-pointer"><Pencil className="w-3.5 h-3.5" /> Edit</button>
+                  <button onClick={() => { setResetTarget({ id: u.id, name: u.fullName }); setNewPassword('1234'); }} className="inline-flex items-center gap-1 px-2 py-1.5 rounded-lg text-[11px] font-semibold text-blue-600 dark:text-blue-300 bg-blue-50 dark:bg-blue-950/40 hover:bg-blue-100 dark:hover:bg-blue-900/40 cursor-pointer"><KeyRound className="w-3.5 h-3.5" /> Reset</button>
+                  <button onClick={() => setDeleteTarget(u)} className="inline-flex items-center gap-1 px-2 py-1.5 rounded-lg text-[11px] font-semibold text-rose-600 dark:text-rose-300 bg-rose-50 dark:bg-rose-950/40 hover:bg-rose-100 dark:hover:bg-rose-900/40 cursor-pointer"><Trash2 className="w-3.5 h-3.5" /> Delete</button>
+                  {u.role !== 'SUPER_ADMIN' && (
+                    <button onClick={() => updateUser(u.id, { isActive: !u.isActive })} className={`inline-flex items-center gap-1 px-2 py-1.5 rounded-lg text-[11px] font-semibold border cursor-pointer ${
+                      u.isActive ? 'bg-emerald-50 text-emerald-700 border-emerald-200 dark:bg-emerald-950/30 dark:text-emerald-300 dark:border-emerald-800' : 'bg-slate-100 text-slate-500 border-slate-200 dark:bg-slate-800 dark:text-slate-400 dark:border-slate-700'
+                    }`}>
+                      {u.isActive ? <><ShieldCheck className="w-3 h-3" /> Active</> : <><ShieldOff className="w-3 h-3" /> Inactive</>}
+                    </button>
+                  )}
+                </div>
+              )}
+            </div>
+          );
+        })}
+      </div>
+
       {resetTarget && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/70 backdrop-blur-sm">
           <form onSubmit={handleResetPassword} className="bg-white dark:bg-slate-900 rounded-2xl w-full max-w-xs p-5 shadow-2xl border border-slate-200 dark:border-slate-800 space-y-3">

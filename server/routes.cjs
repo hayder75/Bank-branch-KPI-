@@ -2,8 +2,10 @@ const express = require('express');
 const { pool } = require('./db.cjs');
 const {
   todayISO, resolvePeriodRange, workingDaysBetween, derivePlanStatus, roundMoney,
+  toISODate, fromISODate, addDays, startOfWeek, endOfWeek, startOfMonth, endOfMonth,
 } = require('./util.cjs');
 const { hashPassword, verifyPassword, issueToken, authRequired, roleRequired } = require('./auth.cjs');
+const { uploadAvatar, uploadBranchPhoto, uploadAreaPhoto, uploadClusterPhoto } = require('./upload.cjs');
 
 const router = express.Router();
 
@@ -20,10 +22,11 @@ const mapUser = u => ({
   id: u.id, username: u.username, fullName: u.full_name, email: u.email, role: u.role,
   assignedAreaId: u.assigned_area_id, assignedClusterId: u.assigned_cluster_id,
   assignedBranchId: u.assigned_branch_id, phone: u.phone || '', isActive: u.is_active,
+  profilePicture: u.profile_picture || '',
 });
-const mapArea = a => ({ id: a.id, code: a.code, name: a.name, managerUserId: a.manager_user_id, description: a.description || '', branchCount: a.branch_count });
-const mapCluster = c => ({ id: c.id, areaId: c.area_id, code: c.code, name: c.name, officerUserId: c.officer_user_id, branchCount: c.branch_count });
-const mapBranch = b => ({ id: b.id, code: b.code || '', name: b.name, areaId: b.area_id, clusterId: b.cluster_id, tier: b.tier, city: b.city || '', managerUserId: b.manager_user_id, managerName: b.manager_name || '', managerPhone: b.manager_phone || '', isActive: b.is_active });
+const mapArea = a => ({ id: a.id, code: a.code, name: a.name, managerUserId: a.manager_user_id, description: a.description || '', branchCount: a.branch_count, isActive: a.is_active !== false, managerPhoto: a.manager_photo || '' });
+const mapCluster = c => ({ id: c.id, areaId: c.area_id, code: c.code, name: c.name, officerUserId: c.officer_user_id, branchCount: c.branch_count, isActive: c.is_active !== false, officerPhoto: c.officer_photo || '' });
+const mapBranch = b => ({ id: b.id, code: b.code || '', name: b.name, areaId: b.area_id, clusterId: b.cluster_id, tier: b.tier, city: b.city || '', managerUserId: b.manager_user_id, managerName: b.manager_name || '', managerPhone: b.manager_phone || '', isActive: b.is_active, managerPhoto: b.manager_photo || '' });
 const mapKpi = k => ({ id: k.id, code: k.code, name: k.name, category: k.category, unit: k.unit, calculationType: k.calculation_type, requiresDailyEntry: k.requires_daily_entry, displayOrder: k.display_order, isActive: k.is_active, description: k.description || '', isCurrency: k.is_currency });
 const mapPlan = p => ({
   id: p.id, branchId: p.branch_id, kpiId: p.kpi_id, periodType: p.period_type,
@@ -38,6 +41,25 @@ const mapUpload = u => ({ id: u.id, fileName: u.file_name, uploadedByUserId: u.u
 const mapNote = n => ({ id: n.id, commitmentId: n.plan_id, authorUserId: n.author_user_id, authorName: n.author_name || '', authorRole: n.author_role || '', noteType: n.note_type, entryDate: iso10(n.entry_date), content: n.content, createdAt: n.created_at });
 const mapHistory = h => ({ id: h.id, commitmentId: h.plan_id, oldValue: Number(h.old_value), newValue: Number(h.new_value), changedByUserId: h.changed_by_user_id, changedByName: h.changed_by_name || '', reason: h.reason || '', createdAt: h.created_at });
 const mapAudit = l => ({ id: l.id, userId: l.user_id, userName: l.user_name || '', userRole: l.user_role || '', action: l.action, entityType: l.entity_type, entityId: l.entity_id, details: l.details || '', oldState: l.old_state, newState: l.new_state, ipAddress: l.ip_address || '', createdAt: l.created_at });
+
+// Public, minimal directory for the login screen (no auth required).
+// Exposes only id / fullName / username / role — identical to what the login tiles already show.
+router.get('/directory', async (req, res) => {
+  try {
+    const r = await pool.query('SELECT * FROM users ORDER BY id');
+    res.json({
+      users: r.rows.map(mapUser).map(u => ({
+        id: u.id,
+        fullName: u.fullName,
+        username: u.username,
+        role: u.role,
+        isActive: u.isActive,
+      })),
+    });
+  } catch (e) {
+    res.status(500).json({ error: 'Failed to load directory' });
+  }
+});
 
 async function audit(client, req, action, entityType, entityId, details, oldState, newState) {
   const me = req.authUser || {};
@@ -113,7 +135,7 @@ router.get('/bootstrap', authRequired, async (req, res) => {
     const meR = await pool.query(`SELECT * FROM users WHERE id=$1`, [req.userId]);
     if (!meR.rows[0]) return res.status(401).json({ error: 'Account no longer exists' });
 
-    const [usersR, areasR, clustersR, branchesR, kpisR, plansR, actualsR, uploadsR, notesR, histR, auditR, thresholds] = await Promise.all([
+    const [usersR, areasR, clustersR, branchesR, kpisR, plansR, actualsR, uploadsR, notesR, histR, auditR, juneR, thresholds] = await Promise.all([
       pool.query(`SELECT * FROM users ORDER BY id`),
       pool.query(`
         SELECT a.*, (SELECT COUNT(*)::INT FROM branches b WHERE b.area_id=a.id AND b.is_active) AS branch_count
@@ -135,8 +157,12 @@ router.get('/bootstrap', authRequired, async (req, res) => {
       pool.query(`SELECT * FROM progress_notes ORDER BY created_at DESC`),
       pool.query(`SELECT * FROM commitment_history ORDER BY created_at DESC`),
       pool.query(`SELECT * FROM audit_logs ORDER BY created_at DESC LIMIT 300`),
+      pool.query(`SELECT branch_id, balance FROM branch_june_baseline WHERE kpi_id IS NULL AND as_of = '2026-06-30'`),
       Promise.resolve(getThresholds(pool)),
     ]);
+
+    const juneBaseline = {};
+    juneR.rows.forEach(r => { juneBaseline[r.branch_id] = Number(r.balance); });
 
     res.json({
       user: mapUser(meR.rows[0]),
@@ -147,6 +173,7 @@ router.get('/bootstrap', authRequired, async (req, res) => {
       kpis: kpisR.rows.map(mapKpi),
       promisePlans: plansR.rows.map(mapPlan),
       cbsActuals: actualsR.rows.map(mapActual),
+      juneBaseline,
       cbsUploads: uploadsR.rows.map(mapUpload),
       notes: notesR.rows.map(mapNote),
       histories: histR.rows.map(mapHistory),
@@ -157,6 +184,390 @@ router.get('/bootstrap', authRequired, async (req, res) => {
     console.error('bootstrap', e);
     res.status(500).json({ error: 'Server error' });
   }
+});
+
+// ================= SELF PROFILE (text fields) =================
+router.patch('/profile', authRequired, async (req, res) => {
+  const { fullName, email, phone } = req.body || {};
+  const client = await pool.connect();
+  try {
+    const cur = await client.query(`SELECT * FROM users WHERE id=$1`, [req.userId]);
+    if (!cur.rows[0]) return res.status(404).json({ error: 'User not found' });
+    const before = cur.rows[0];
+    if (email && String(email).trim().toLowerCase() !== before.email.toLowerCase()) {
+      const dup = await client.query(`SELECT id FROM users WHERE LOWER(email)=LOWER($1) AND id<>$2`, [String(email).trim(), req.userId]);
+      if (dup.rows.length) return res.status(409).json({ error: 'Email already in use' });
+    }
+    const upd = await client.query(
+      `UPDATE users SET full_name=COALESCE($1, full_name), email=COALESCE($2, email), phone=COALESCE($3, phone) WHERE id=$4 RETURNING *`,
+      [fullName ? String(fullName).trim() : null, email ? String(email).trim() : null, phone !== undefined ? String(phone).trim() : null, req.userId]
+    );
+    const after = upd.rows[0];
+    // keep branch manager name in sync
+    if (after.role === 'BRANCH_MANAGER' && before.full_name !== after.full_name) {
+      await client.query(`UPDATE branches SET manager_name=$1 WHERE manager_user_id=$2`, [after.full_name, after.id]);
+    }
+    await audit(client, req, 'PROFILE_UPDATED', 'users', after.id, `Updated own profile (name/email/phone)`);
+    res.json({ user: mapUser(after) });
+  } catch (e) {
+    console.error('profile/update', e);
+    res.status(500).json({ error: 'Server error' });
+  } finally {
+    client.release();
+  }
+});
+
+// ================= IMAGE UPLOADS =================
+router.post('/profile/avatar', authRequired, uploadAvatar.single('file'), async (req, res) => {
+  const client = await pool.connect();
+  try {
+    if (!req.file) return res.status(400).json({ error: 'No image file provided' });
+    const meR = await client.query(`SELECT * FROM users WHERE id=$1`, [req.userId]);
+    const me = meR.rows[0];
+    let targetId = req.userId;
+    if (req.body.userId && (me.role === 'ADMIN' || me.role === 'SUPER_ADMIN')) targetId = parseInt(req.body.userId, 10);
+    const url = `/uploads/avatars/${req.file.filename}`;
+    await client.query(`UPDATE users SET profile_picture=$1 WHERE id=$2`, [url, targetId]);
+    await audit(client, req, 'PROFILE_PHOTO_UPDATED', 'users', targetId, `Updated profile photo`);
+    const u = (await client.query(`SELECT * FROM users WHERE id=$1`, [targetId])).rows[0];
+    res.json({ url, user: mapUser(u) });
+  } catch (e) {
+    console.error('profile/avatar', e);
+    res.status(500).json({ error: e.message || 'Server error' });
+  } finally {
+    client.release();
+  }
+});
+
+router.delete('/profile/avatar', authRequired, async (req, res) => {
+  const client = await pool.connect();
+  try {
+    const meR = await client.query(`SELECT * FROM users WHERE id=$1`, [req.userId]);
+    const me = meR.rows[0];
+    let targetId = req.userId;
+    if (req.query.userId && (me.role === 'ADMIN' || me.role === 'SUPER_ADMIN')) targetId = parseInt(req.query.userId, 10);
+    await client.query(`UPDATE users SET profile_picture='' WHERE id=$1`, [targetId]);
+    const u = (await client.query(`SELECT * FROM users WHERE id=$1`, [targetId])).rows[0];
+    await audit(client, req, 'PROFILE_PHOTO_REMOVED', 'users', targetId, `Removed profile photo`);
+    res.json({ user: mapUser(u) });
+  } catch (e) {
+    console.error('profile/avatar/delete', e);
+    res.status(500).json({ error: 'Server error' });
+  } finally {
+    client.release();
+  }
+});
+
+// Branch manager photo (cluster officers for their cluster, admins for all)
+router.post('/branches/:id/photo', authRequired, uploadBranchPhoto.single('file'), async (req, res) => {
+  const client = await pool.connect();
+  try {
+    if (!req.file) return res.status(400).json({ error: 'No image file provided' });
+    const branchId = parseInt(req.params.id, 10);
+    const meR = await client.query(`SELECT * FROM users WHERE id=$1`, [req.userId]);
+    const me = meR.rows[0];
+    const br = await client.query(`SELECT * FROM branches WHERE id=$1`, [branchId]);
+    if (!br.rows[0]) return res.status(404).json({ error: 'Branch not found' });
+    const b = br.rows[0];
+    const allowed = me.role === 'ADMIN' || me.role === 'SUPER_ADMIN'
+      || ((me.role === 'CLUSTER_OFFICER' || me.role === 'AREA_CLUSTER') && b.cluster_id === me.assigned_cluster_id)
+      || (me.role === 'AREA_MANAGER' && b.area_id === me.assigned_area_id);
+    if (!allowed) return res.status(403).json({ error: 'You can only manage branches in your scope' });
+    const url = `/uploads/branches/${req.file.filename}`;
+    await client.query(`UPDATE branches SET manager_photo=$1 WHERE id=$2`, [url, branchId]);
+    await audit(client, req, 'BRANCH_PHOTO_UPDATED', 'branches', branchId, `Updated branch manager photo`);
+    res.json({ url });
+  } catch (e) {
+    console.error('branches/photo', e);
+    res.status(500).json({ error: e.message || 'Server error' });
+  } finally {
+    client.release();
+  }
+});
+
+router.delete('/branches/:id/photo', authRequired, async (req, res) => {
+  const client = await pool.connect();
+  try {
+    const branchId = parseInt(req.params.id, 10);
+    const meR = await client.query(`SELECT * FROM users WHERE id=$1`, [req.userId]);
+    const me = meR.rows[0];
+    const br = await client.query(`SELECT * FROM branches WHERE id=$1`, [branchId]);
+    if (!br.rows[0]) return res.status(404).json({ error: 'Branch not found' });
+    const b = br.rows[0];
+    const allowed = me.role === 'ADMIN' || me.role === 'SUPER_ADMIN'
+      || ((me.role === 'CLUSTER_OFFICER' || me.role === 'AREA_CLUSTER') && b.cluster_id === me.assigned_cluster_id)
+      || (me.role === 'AREA_MANAGER' && b.area_id === me.assigned_area_id);
+    if (!allowed) return res.status(403).json({ error: 'You can only manage branches in your scope' });
+    await client.query(`UPDATE branches SET manager_photo='' WHERE id=$1`, [branchId]);
+    await audit(client, req, 'BRANCH_PHOTO_REMOVED', 'branches', branchId, `Removed branch manager photo`);
+    res.json({ ok: true });
+  } catch (e) {
+    console.error('branches/photo/delete', e);
+    res.status(500).json({ error: e.message || 'Server error' });
+  } finally {
+    client.release();
+  }
+});
+
+// ================= AREAS CRUD (Admin) =================
+router.post('/areas', roleRequired('ADMIN', 'SUPER_ADMIN'), async (req, res) => {
+  const { name, code, description, managerUserId } = req.body || {};
+  if (!name || !name.trim()) return res.status(400).json({ error: 'Area name is required' });
+  const client = await pool.connect();
+  try {
+    const ins = await client.query(
+      `INSERT INTO areas (code, name, manager_user_id, description, is_active) VALUES ($1,$2,$3,$4,TRUE) RETURNING *`,
+      [code ? String(code).trim() : null, String(name).trim(), managerUserId ? parseInt(managerUserId, 10) : null, description || '']
+    );
+    const a = ins.rows[0];
+    if (managerUserId) await client.query(`UPDATE users SET assigned_area_id=$1 WHERE id=$2 AND role='AREA_MANAGER'`, [a.id, parseInt(managerUserId, 10)]);
+    await audit(client, req, 'AREA_CREATED', 'areas', a.id, `Created area "${a.name}"`);
+    res.json({ area: mapArea({ ...a, branch_count: 0 }) });
+  } catch (e) { console.error('areas/create', e); res.status(500).json({ error: 'Server error' }); }
+  finally { client.release(); }
+});
+
+router.patch('/areas/:id', roleRequired('ADMIN', 'SUPER_ADMIN', 'AREA_MANAGER'), async (req, res) => {
+  const id = parseInt(req.params.id, 10);
+  const { name, code, description, managerUserId, isActive } = req.body || {};
+  const client = await pool.connect();
+  try {
+    const cur = await client.query(`SELECT * FROM areas WHERE id=$1`, [id]);
+    if (!cur.rows[0]) return res.status(404).json({ error: 'Area not found' });
+    const meR = await client.query(`SELECT * FROM users WHERE id=$1`, [req.userId]);
+    const me = meR.rows[0];
+    if (me.role === 'AREA_MANAGER' && cur.rows[0].id !== me.assigned_area_id) return res.status(403).json({ error: 'You can only manage your own area' });
+    const upd = await client.query(
+      `UPDATE areas SET name=COALESCE($1,name), code=COALESCE($2,code), description=COALESCE($3,description), manager_user_id=COALESCE($4,manager_user_id), is_active=COALESCE($5,is_active) WHERE id=$6 RETURNING *`,
+      [name ? String(name).trim() : null, code !== undefined ? (code ? String(code).trim() : null) : null, description !== undefined ? String(description) : null, managerUserId !== undefined ? (managerUserId ? parseInt(managerUserId, 10) : null) : null, typeof isActive === 'boolean' ? isActive : null, id]
+    );
+    const a = upd.rows[0];
+    if (managerUserId !== undefined) {
+      await client.query(`UPDATE users SET assigned_area_id=$1 WHERE id=$2 AND role='AREA_MANAGER'`, [a.id, parseInt(managerUserId, 10)]);
+    }
+    await audit(client, req, 'AREA_UPDATED', 'areas', id, `Updated area "${a.name}"`);
+    res.json({ area: mapArea({ ...a, branch_count: cur.rows[0].branch_count }) });
+  } catch (e) { console.error('areas/update', e); res.status(500).json({ error: 'Server error' }); }
+  finally { client.release(); }
+});
+
+router.delete('/areas/:id', roleRequired('ADMIN', 'SUPER_ADMIN'), async (req, res) => {
+  const id = parseInt(req.params.id, 10);
+  const client = await pool.connect();
+  try {
+    const kids = await client.query(`SELECT COUNT(*)::INT AS n FROM clusters WHERE area_id=$1 AND is_active`, [id]);
+    if (kids.rows[0].n > 0) return res.status(400).json({ error: 'Cannot delete area with active clusters. Reassign or deactivate them first.' });
+    await client.query(`UPDATE areas SET is_active=FALSE WHERE id=$1`, [id]);
+    await audit(client, req, 'AREA_DELETED', 'areas', id, `Soft-deleted area #${id}`);
+    res.json({ ok: true });
+  } catch (e) { console.error('areas/delete', e); res.status(500).json({ error: 'Server error' }); }
+  finally { client.release(); }
+});
+
+// ================= CLUSTERS CRUD (Admin) =================
+router.post('/clusters', roleRequired('ADMIN', 'SUPER_ADMIN'), async (req, res) => {
+  const { areaId, name, code, officerUserId } = req.body || {};
+  if (!areaId || !name || !name.trim()) return res.status(400).json({ error: 'Area and cluster name are required' });
+  const client = await pool.connect();
+  try {
+    const area = await client.query(`SELECT * FROM areas WHERE id=$1`, [parseInt(areaId, 10)]);
+    if (!area.rows[0]) return res.status(400).json({ error: 'Area not found' });
+    const ins = await client.query(
+      `INSERT INTO clusters (area_id, code, name, officer_user_id, is_active) VALUES ($1,$2,$3,$4,TRUE) RETURNING *`,
+      [parseInt(areaId, 10), code ? String(code).trim() : null, String(name).trim(), officerUserId ? parseInt(officerUserId, 10) : null]
+    );
+    const c = ins.rows[0];
+    if (officerUserId) await client.query(`UPDATE users SET assigned_area_id=$1, assigned_cluster_id=$2 WHERE id=$3 AND role IN ('AREA_CLUSTER','CLUSTER_OFFICER')`, [area.rows[0].id, c.id, parseInt(officerUserId, 10)]);
+    await audit(client, req, 'CLUSTER_CREATED', 'clusters', c.id, `Created cluster "${c.name}"`);
+    res.json({ cluster: mapCluster({ ...c, branch_count: 0 }) });
+  } catch (e) { console.error('clusters/create', e); res.status(500).json({ error: 'Server error' }); }
+  finally { client.release(); }
+});
+
+router.patch('/clusters/:id', roleRequired('ADMIN', 'SUPER_ADMIN', 'AREA_MANAGER'), async (req, res) => {
+  const id = parseInt(req.params.id, 10);
+  const { areaId, name, code, officerUserId, isActive } = req.body || {};
+  const client = await pool.connect();
+  try {
+    const cur = await client.query(`SELECT * FROM clusters WHERE id=$1`, [id]);
+    if (!cur.rows[0]) return res.status(404).json({ error: 'Cluster not found' });
+    const meR = await client.query(`SELECT * FROM users WHERE id=$1`, [req.userId]);
+    const me = meR.rows[0];
+    if (me.role === 'AREA_MANAGER' && cur.rows[0].area_id !== me.assigned_area_id) return res.status(403).json({ error: 'You can only manage clusters in your area' });
+    const upd = await client.query(
+      `UPDATE clusters SET area_id=COALESCE($1,area_id), name=COALESCE($2,name), code=COALESCE($3,code), officer_user_id=COALESCE($4,officer_user_id), is_active=COALESCE($5,is_active) WHERE id=$6 RETURNING *`,
+      [areaId ? parseInt(areaId, 10) : null, name ? String(name).trim() : null, code !== undefined ? (code ? String(code).trim() : null) : null, officerUserId !== undefined ? (officerUserId ? parseInt(officerUserId, 10) : null) : null, typeof isActive === 'boolean' ? isActive : null, id]
+    );
+    const c = upd.rows[0];
+    if (officerUserId !== undefined && c.area_id) {
+      await client.query(`UPDATE users SET assigned_area_id=(SELECT area_id FROM clusters WHERE id=$1), assigned_cluster_id=$1 WHERE id=$2 AND role IN ('AREA_CLUSTER','CLUSTER_OFFICER')`, [c.id, parseInt(officerUserId, 10)]);
+    }
+    await audit(client, req, 'CLUSTER_UPDATED', 'clusters', id, `Updated cluster "${c.name}"`);
+    res.json({ cluster: mapCluster({ ...c, branch_count: cur.rows[0].branch_count }) });
+  } catch (e) { console.error('clusters/update', e); res.status(500).json({ error: 'Server error' }); }
+  finally { client.release(); }
+});
+
+router.delete('/clusters/:id', roleRequired('ADMIN', 'SUPER_ADMIN'), async (req, res) => {
+  const id = parseInt(req.params.id, 10);
+  const client = await pool.connect();
+  try {
+    const kids = await client.query(`SELECT COUNT(*)::INT AS n FROM branches WHERE cluster_id=$1 AND is_active`, [id]);
+    if (kids.rows[0].n > 0) return res.status(400).json({ error: 'Cannot delete cluster with active branches. Reassign or deactivate them first.' });
+    await client.query(`UPDATE clusters SET is_active=FALSE WHERE id=$1`, [id]);
+    await audit(client, req, 'CLUSTER_DELETED', 'clusters', id, `Soft-deleted cluster #${id}`);
+    res.json({ ok: true });
+  } catch (e) { console.error('clusters/delete', e); res.status(500).json({ error: 'Server error' }); }
+  finally { client.release(); }
+});
+
+// ================= AREA / CLUSTER PHOTO ROUTES =================
+function scopeCheckArea(me, area) {
+  return me.role === 'ADMIN' || me.role === 'SUPER_ADMIN' || (me.role === 'AREA_MANAGER' && area.id === me.assigned_area_id);
+}
+function scopeCheckCluster(me, cluster) {
+  return me.role === 'ADMIN' || me.role === 'SUPER_ADMIN' || (me.role === 'AREA_MANAGER' && cluster.area_id === me.assigned_area_id);
+}
+
+router.post('/areas/:id/photo', authRequired, uploadAreaPhoto.single('file'), async (req, res) => {
+  const client = await pool.connect();
+  try {
+    if (!req.file) return res.status(400).json({ error: 'No image file provided' });
+    const id = parseInt(req.params.id, 10);
+    const meR = await client.query(`SELECT * FROM users WHERE id=$1`, [req.userId]);
+    const me = meR.rows[0];
+    const a = await client.query(`SELECT * FROM areas WHERE id=$1`, [id]);
+    if (!a.rows[0]) return res.status(404).json({ error: 'Area not found' });
+    if (!scopeCheckArea(me, a.rows[0])) return res.status(403).json({ error: 'You can only manage your own area' });
+    const url = `/uploads/areas/${req.file.filename}`;
+    await client.query(`UPDATE areas SET manager_photo=$1 WHERE id=$2`, [url, id]);
+    await audit(client, req, 'AREA_PHOTO_UPDATED', 'areas', id, `Updated area photo`);
+    res.json({ url });
+  } catch (e) { console.error('areas/photo', e); res.status(500).json({ error: e.message || 'Server error' }); }
+  finally { client.release(); }
+});
+
+router.delete('/areas/:id/photo', authRequired, async (req, res) => {
+  const client = await pool.connect();
+  try {
+    const id = parseInt(req.params.id, 10);
+    const meR = await client.query(`SELECT * FROM users WHERE id=$1`, [req.userId]);
+    const me = meR.rows[0];
+    const a = await client.query(`SELECT * FROM areas WHERE id=$1`, [id]);
+    if (!a.rows[0]) return res.status(404).json({ error: 'Area not found' });
+    if (!scopeCheckArea(me, a.rows[0])) return res.status(403).json({ error: 'You can only manage your own area' });
+    await client.query(`UPDATE areas SET manager_photo='' WHERE id=$1`, [id]);
+    await audit(client, req, 'AREA_PHOTO_REMOVED', 'areas', id, `Removed area photo`);
+    res.json({ ok: true });
+  } catch (e) { console.error('areas/photo/delete', e); res.status(500).json({ error: e.message || 'Server error' }); }
+  finally { client.release(); }
+});
+
+router.post('/clusters/:id/photo', authRequired, uploadClusterPhoto.single('file'), async (req, res) => {
+  const client = await pool.connect();
+  try {
+    if (!req.file) return res.status(400).json({ error: 'No image file provided' });
+    const id = parseInt(req.params.id, 10);
+    const meR = await client.query(`SELECT * FROM users WHERE id=$1`, [req.userId]);
+    const me = meR.rows[0];
+    const c = await client.query(`SELECT * FROM clusters WHERE id=$1`, [id]);
+    if (!c.rows[0]) return res.status(404).json({ error: 'Cluster not found' });
+    if (!scopeCheckCluster(me, c.rows[0])) return res.status(403).json({ error: 'You can only manage clusters in your area' });
+    const url = `/uploads/clusters/${req.file.filename}`;
+    await client.query(`UPDATE clusters SET officer_photo=$1 WHERE id=$2`, [url, id]);
+    await audit(client, req, 'CLUSTER_PHOTO_UPDATED', 'clusters', id, `Updated cluster photo`);
+    res.json({ url });
+  } catch (e) { console.error('clusters/photo', e); res.status(500).json({ error: e.message || 'Server error' }); }
+  finally { client.release(); }
+});
+
+router.delete('/clusters/:id/photo', authRequired, async (req, res) => {
+  const client = await pool.connect();
+  try {
+    const id = parseInt(req.params.id, 10);
+    const meR = await client.query(`SELECT * FROM users WHERE id=$1`, [req.userId]);
+    const me = meR.rows[0];
+    const c = await client.query(`SELECT * FROM clusters WHERE id=$1`, [id]);
+    if (!c.rows[0]) return res.status(404).json({ error: 'Cluster not found' });
+    if (!scopeCheckCluster(me, c.rows[0])) return res.status(403).json({ error: 'You can only manage clusters in your area' });
+    await client.query(`UPDATE clusters SET officer_photo='' WHERE id=$1`, [id]);
+    await audit(client, req, 'CLUSTER_PHOTO_REMOVED', 'clusters', id, `Removed cluster photo`);
+    res.json({ ok: true });
+  } catch (e) { console.error('clusters/photo/delete', e); res.status(500).json({ error: e.message || 'Server error' }); }
+  finally { client.release(); }
+});
+
+// ================= BRANCHES CRUD (Admin) =================
+router.post('/branches', roleRequired('ADMIN', 'SUPER_ADMIN'), async (req, res) => {
+  const { code, name, areaId, clusterId, tier, city, managerName, managerPhone } = req.body || {};
+  if (!name || !name.trim() || !areaId || !clusterId) return res.status(400).json({ error: 'Name, area and cluster are required' });
+  const client = await pool.connect();
+  try {
+    const ins = await client.query(
+      `INSERT INTO branches (code, name, area_id, cluster_id, tier, city, manager_name, manager_phone, is_active)
+       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,TRUE) RETURNING *`,
+      [code ? String(code).trim() : null, String(name).trim(), parseInt(areaId, 10), parseInt(clusterId, 10), tier || 'Grade 3', city || '', managerName || '', managerPhone || '']
+    );
+    await audit(client, req, 'BRANCH_CREATED', 'branches', ins.rows[0].id, `Created branch "${ins.rows[0].name}"`);
+    res.json({ branch: mapBranch(ins.rows[0]) });
+  } catch (e) { console.error('branches/create', e); res.status(500).json({ error: 'Server error' }); }
+  finally { client.release(); }
+});
+
+router.patch('/branches/:id', roleRequired('ADMIN', 'SUPER_ADMIN', 'CLUSTER_OFFICER', 'AREA_CLUSTER', 'AREA_MANAGER'), async (req, res) => {
+  const id = parseInt(req.params.id, 10);
+  const { code, name, areaId, clusterId, tier, city, managerName, managerPhone, isActive } = req.body || {};
+  const client = await pool.connect();
+  try {
+    const cur = await client.query(`SELECT * FROM branches WHERE id=$1`, [id]);
+    if (!cur.rows[0]) return res.status(404).json({ error: 'Branch not found' });
+    const meR = await client.query(`SELECT * FROM users WHERE id=$1`, [req.userId]);
+    const me = meR.rows[0];
+    const b = cur.rows[0];
+    const owns = (me.role === 'CLUSTER_OFFICER' || me.role === 'AREA_CLUSTER') ? b.cluster_id === me.assigned_cluster_id
+      : (me.role === 'AREA_MANAGER') ? b.area_id === me.assigned_area_id : true;
+    if (me.role !== 'ADMIN' && me.role !== 'SUPER_ADMIN' && !owns) return res.status(403).json({ error: 'You can only manage branches in your scope' });
+    // Non-admins (cluster/area managers) may only edit manager_name / manager_phone; everything else stays unchanged.
+    const isAdmin = me.role === 'ADMIN' || me.role === 'SUPER_ADMIN';
+    const upd = await client.query(
+      `UPDATE branches SET
+         code = CASE WHEN $11 THEN COALESCE($1,code) ELSE code END,
+         name = CASE WHEN $11 THEN COALESCE($2,name) ELSE name END,
+         area_id = CASE WHEN $11 THEN COALESCE($3,area_id) ELSE area_id END,
+         cluster_id = CASE WHEN $11 THEN COALESCE($4,cluster_id) ELSE cluster_id END,
+         tier = CASE WHEN $11 THEN COALESCE($5,tier) ELSE tier END,
+         city = CASE WHEN $11 THEN COALESCE($6,city) ELSE city END,
+         manager_name = COALESCE($7,manager_name),
+         manager_phone = COALESCE($8,manager_phone),
+         is_active = CASE WHEN $11 THEN COALESCE($9,is_active) ELSE is_active END
+       WHERE id=$10 RETURNING *`,
+      [code !== undefined ? (code ? String(code).trim() : null) : null,
+       name ? String(name).trim() : null,
+       areaId ? parseInt(areaId, 10) : null,
+       clusterId ? parseInt(clusterId, 10) : null,
+       tier || null,
+       city !== undefined ? String(city) : null,
+       managerName !== undefined ? String(managerName) : null,
+       managerPhone !== undefined ? String(managerPhone) : null,
+       typeof isActive === 'boolean' ? isActive : null,
+       id,
+       isAdmin]
+    );
+    await audit(client, req, 'BRANCH_UPDATED', 'branches', id, `Updated branch "${upd.rows[0].name}"`);
+    res.json({ branch: mapBranch(upd.rows[0]) });
+  } catch (e) { console.error('branches/update', e); res.status(500).json({ error: 'Server error' }); }
+  finally { client.release(); }
+});
+
+router.delete('/branches/:id', roleRequired('ADMIN', 'SUPER_ADMIN'), async (req, res) => {
+  const id = parseInt(req.params.id, 10);
+  const client = await pool.connect();
+  try {
+    await client.query(`UPDATE branches SET is_active=FALSE WHERE id=$1`, [id]);
+    await audit(client, req, 'BRANCH_DELETED', 'branches', id, `Soft-deleted branch #${id}`);
+    res.json({ ok: true });
+  } catch (e) { console.error('branches/delete', e); res.status(500).json({ error: 'Server error' }); }
+  finally { client.release(); }
 });
 
 // ================= PROMISE PLANS =================
@@ -187,35 +598,48 @@ router.post('/plans', roleRequired('BRANCH_MANAGER', 'ADMIN', 'SUPER_ADMIN'), as
       ? Math.max(1, Math.round(amount / wdays.length))
       : roundMoney(amount / wdays.length);
 
-    // Upsert open plan for same window
+    // No override: a promise already submitted for this exact window cannot be changed
     const existing = await client.query(
       `SELECT p.* FROM promise_plans p
        WHERE p.branch_id=$1 AND p.kpi_id=$2 AND p.period_type=$3 AND p.start_date=$4 AND p.end_date=$5`,
       [targetBranchId, kpiId, periodType, range.startDate, range.endDate]
     );
-
-    let saved;
-    if (existing.rows.length && derivePlanStatus(existing.rows[0]) === 'Open') {
-      const old = existing.rows[0];
-      const upd = await client.query(
-        `UPDATE promise_plans SET total_promised=$1, working_day_count=$2, daily_target=$3, submitted_by_user_id=$4, created_at=NOW()
-         WHERE id=$5 RETURNING *`,
-        [amount, wdays.length, dailyTarget, req.userId, old.id]
-      );
-      saved = upd.rows[0];
-      await audit(client, req, 'PROMISE_PLAN_UPDATED', 'promise_plans', saved.id,
-        `Updated ${periodType.toLowerCase()} promise to ${amount.toLocaleString()} over ${wdays.length} working days`,
-        JSON.stringify({ total: Number(old.total_promised) }), JSON.stringify({ total: amount }));
-    } else {
-      const ins = await client.query(
-        `INSERT INTO promise_plans (branch_id, kpi_id, period_type, start_date, end_date, total_promised, working_day_count, daily_target, submitted_by_user_id)
-         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9) RETURNING *`,
-        [targetBranchId, kpiId, periodType, range.startDate, range.endDate, amount, wdays.length, dailyTarget, req.userId]
-      );
-      saved = ins.rows[0];
-      await audit(client, req, 'PROMISE_PLAN_CREATED', 'promise_plans', saved.id,
-        `New ${periodType.toLowerCase()} promise: ${amount.toLocaleString()} split into ${wdays.length} daily targets of ${dailyTarget.toLocaleString()} (Sundays excluded)`);
+    if (existing.rows.length) {
+      return res.status(409).json({ error: 'Already submitted for this window — promises cannot be overridden.' });
     }
+
+    // No mixing: a weekly is blocked if a monthly already covers this month (weeks are derived)
+    const monthStart = startOfMonth(range.startDate), monthEnd = endOfMonth(range.startDate);
+    if (periodType === 'WEEKLY') {
+      const mR = await client.query(
+        `SELECT p.* FROM promise_plans p WHERE p.branch_id=$1 AND p.kpi_id=$2 AND p.period_type='MONTHLY' AND p.start_date=$3 AND p.end_date=$4`,
+        [targetBranchId, kpiId, monthStart, monthEnd]
+      );
+      if (mR.rows.length) {
+        return res.status(409).json({ error: 'This month already has a monthly promise — weeks are derived from it.' });
+      }
+    } else {
+      // A monthly supersedes any standalone weekly promises in the same month
+      const wkR = await client.query(
+        `SELECT p.* FROM promise_plans p WHERE p.branch_id=$1 AND p.kpi_id=$2 AND p.period_type='WEEKLY' AND p.start_date >= $3 AND p.start_date <= $4`,
+        [targetBranchId, kpiId, monthStart, monthEnd]
+      );
+      for (const w of wkR.rows) {
+        await client.query(`DELETE FROM promise_plans WHERE id=$1`, [w.id]);
+        await audit(client, req, 'PROMISE_PLAN_DELETED', 'promise_plans', w.id,
+          `Removed standalone weekly promise (superseded by monthly)`,
+          JSON.stringify({ total: Number(w.total_promised) }), null);
+      }
+    }
+
+    const ins = await client.query(
+      `INSERT INTO promise_plans (branch_id, kpi_id, period_type, start_date, end_date, total_promised, working_day_count, daily_target, submitted_by_user_id)
+       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9) RETURNING *`,
+      [targetBranchId, kpiId, periodType, range.startDate, range.endDate, amount, wdays.length, dailyTarget, req.userId]
+    );
+    const saved = ins.rows[0];
+    await audit(client, req, 'PROMISE_PLAN_CREATED', 'promise_plans', saved.id,
+      `New ${periodType.toLowerCase()} promise: ${amount.toLocaleString()} split into ${wdays.length} daily targets of ${dailyTarget.toLocaleString()} (Sundays excluded)`);
 
     const full = await client.query(
       `SELECT p.*, u.full_name AS submitted_by_name FROM promise_plans p LEFT JOIN users u ON u.id=p.submitted_by_user_id WHERE p.id=$1`,
@@ -281,6 +705,21 @@ router.post('/plans/:id/revise', roleRequired('BRANCH_MANAGER', 'ADMIN', 'SUPER_
 });
 
 // ================= CBS UPLOADS =================
+router.get('/cbs/actuals', roleRequired('ADMIN', 'SUPER_ADMIN'), async (req, res) => {
+  const { from, to } = req.query;
+  const params = [];
+  let sql = `SELECT date, branch_id, kpi_id, amount FROM cbs_actuals WHERE 1=1`;
+  if (from) { params.push(String(from)); sql += ` AND date >= $${params.length}`; }
+  if (to) { params.push(String(to)); sql += ` AND date <= $${params.length}`; }
+  try {
+    const r = await pool.query(sql, params);
+    res.json(r.rows.map((a) => ({ date: iso10(a.date), branchId: a.branch_id, kpiId: a.kpi_id, amount: Number(a.amount) })));
+  } catch (e) {
+    console.error('cbs/actuals', e);
+    res.status(500).json({ error: 'Server error' });
+  }
+});
+
 router.post('/cbs/upload', roleRequired('ADMIN', 'SUPER_ADMIN'), async (req, res) => {
   const { fileName, rows } = req.body || {};
   if (!Array.isArray(rows) || rows.length === 0) return res.status(400).json({ error: 'No rows provided' });
@@ -289,9 +728,25 @@ router.post('/cbs/upload', roleRequired('ADMIN', 'SUPER_ADMIN'), async (req, res
     // Server-side re-validation against the master data (never trust the browser)
     const branchesR = await client.query(`SELECT * FROM branches`);
     const kpisR = await client.query(`SELECT * FROM kpis WHERE is_active=TRUE`);
-    const byCode = new Map(branchesR.rows.filter(b => b.code).map(b => [b.code, b]));
-    const norm = s => String(s || '').toLowerCase().replace(/\s+/g, ' ').trim();
-    const byName = new Map(branchesR.rows.map(b => [norm(b.name), b]));
+    const norm = s => String(s == null ? '' : s).toLowerCase().replace(/\s+/g, ' ').trim();
+    const coreName = s => norm(s).replace(/\s*branch\b|\s*br\b/g, '').replace(/\s+/g, ' ').trim();
+    const byCode = new Map(branchesR.rows.filter(b => b.code && b.code !== '0').map(b => [String(b.code), b]));
+    const byExact = new Map(branchesR.rows.map(b => [norm(b.name), b]));
+    const byCore = new Map();
+    branchesR.rows.forEach(b => { const c = coreName(b.name); if (c) byCore.set(c, b); });
+
+    const resolveBranch = (nameRaw, codeRaw) => {
+      const n = norm(nameRaw);
+      if (n) {
+        const exact = byExact.get(n);
+        if (exact) return exact;
+        const core = coreName(nameRaw);
+        if (core && byCore.has(core)) return byCore.get(core);
+      }
+      const code = String(codeRaw || '').trim().replace(/\.0$/, '');
+      if (code && code !== '0' && byCode.has(code)) return byCode.get(code);
+      return null;
+    };
 
     const accepted = [];
     const rejected = [];
@@ -301,19 +756,10 @@ router.post('/cbs/upload', roleRequired('ADMIN', 'SUPER_ADMIN'), async (req, res
         rejected.push({ rowIndex: row.rowIndex || idx + 1, identifier, reason: 'Missing or invalid date' });
         return;
       }
-      let branch = null;
-      if (row.code && row.code !== '0') {
-        const byC = byCode.get(String(row.code));
-        if (!byC) { rejected.push({ rowIndex: row.rowIndex || idx + 1, identifier, reason: `Unknown branch code "${row.code}"` }); return; }
-        if (norm(byC.name) !== norm(row.name)) {
-          rejected.push({ rowIndex: row.rowIndex || idx + 1, identifier, reason: `Name does not match code ${row.code} (expected "${byC.name}")` });
-          return;
-        }
-        branch = byC;
-      } else {
-        const byN = byName.get(norm(row.name));
-        if (!byN) { rejected.push({ rowIndex: row.rowIndex || idx + 1, identifier, reason: 'Branch not found in master list' }); return; }
-        branch = byN;
+      const branch = resolveBranch(row.name, row.code);
+      if (!branch) {
+        rejected.push({ rowIndex: row.rowIndex || idx + 1, identifier, reason: 'Branch not found in master list' });
+        return;
       }
       const values = row.values || {};
       Object.keys(values).forEach(kpiCode => {
@@ -361,20 +807,239 @@ router.post('/cbs/upload', roleRequired('ADMIN', 'SUPER_ADMIN'), async (req, res
   }
 });
 
-router.delete('/cbs/upload/:id', roleRequired('ADMIN', 'SUPER_ADMIN'), async (req, res) => {
-  const id = parseInt(req.params.id, 10);
+// ================= CLUSTER OFFICER PORTAL =================
+async function assertBranchInOfficerCluster(client, me, branchId) {
+  if (me.role === 'CLUSTER_OFFICER' || me.role === 'AREA_CLUSTER') {
+    if (!me.assigned_cluster_id) { const e = new Error('Not assigned to a cluster'); e.status = 403; throw e; }
+    const b = await client.query(`SELECT cluster_id FROM branches WHERE id=$1`, [branchId]);
+    if (!b.rows[0] || b.rows[0].cluster_id !== me.assigned_cluster_id) {
+      const e = new Error('Branch is not in your cluster'); e.status = 403; throw e;
+    }
+  }
+}
+
+router.get('/cluster/data', roleRequired('CLUSTER_OFFICER', 'AREA_CLUSTER', 'ADMIN', 'SUPER_ADMIN'), async (req, res) => {
+  const range = req.query.range === 'week' ? 'week' : 'month';
+  const dateParam = typeof req.query.date === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(req.query.date) ? req.query.date : null;
   const client = await pool.connect();
   try {
-    const b = await client.query(`SELECT * FROM cbs_uploads WHERE id=$1`, [id]);
-    if (!b.rows[0]) return res.status(404).json({ error: 'Batch not found' });
-    await client.query(`DELETE FROM cbs_actuals WHERE upload_id=$1`, [id]);
-    await client.query(`DELETE FROM cbs_uploads WHERE id=$1`, [id]);
-    await audit(client, req, 'CBS_UPLOAD_DELETED', 'cbs_uploads', id,
-      `Removed upload "${b.rows[0].file_name}" and its figures`);
-    res.json({ ok: true });
+    const me = (await client.query(`SELECT * FROM users WHERE id=$1`, [req.userId])).rows[0];
+    let clusterId = parseInt(req.query.clusterId, 10);
+    if (me.role === 'CLUSTER_OFFICER' || me.role === 'AREA_CLUSTER') {
+      if (!me.assigned_cluster_id) return res.status(403).json({ error: 'You are not assigned to a cluster' });
+      clusterId = me.assigned_cluster_id;
+    }
+    if (!clusterId) return res.status(400).json({ error: 'clusterId is required' });
+    const clusterR = await client.query(
+      `SELECT c.*, a.name AS area_name, u.full_name AS officer_name
+       FROM clusters c LEFT JOIN areas a ON a.id=c.area_id LEFT JOIN users u ON u.id=c.officer_user_id WHERE c.id=$1`,
+      [clusterId]
+    );
+    const cluster = clusterR.rows[0];
+    if (!cluster) return res.status(404).json({ error: 'Cluster not found' });
+
+    const [branchesR, kpisR] = await Promise.all([
+      client.query(`SELECT b.*, a.name AS area_name FROM branches b LEFT JOIN areas a ON a.id=b.area_id WHERE b.cluster_id=$1 AND b.is_active ORDER BY b.name`, [clusterId]),
+      client.query(`SELECT * FROM kpis WHERE is_active=TRUE ORDER BY display_order, id`),
+    ]);
+    const branchIds = branchesR.rows.map(b => b.id);
+
+    const today = todayISO();
+    const baseDate = dateParam || today;
+    const periods = computePeriods(range, baseDate);
+    const periodType = range === 'week' ? 'WEEKLY' : 'MONTHLY';
+
+    const monthStart = startOfMonth(baseDate), monthEnd = endOfMonth(baseDate);
+    const weekStart = periods.b.start, weekEnd = periods.b.end;
+    const monthWD = workingDaysBetween(monthStart, monthEnd).length;
+    const weekWD = workingDaysBetween(weekStart, weekEnd).length;
+
+    // All promises for this cluster's branches
+    const promR = await client.query(
+      `SELECT branch_id, kpi_id, period_type, start_date, end_date, total_promised::FLOAT AS total_promised
+       FROM promise_plans WHERE branch_id = ANY($1::int[])`, [branchIds]);
+    const weeklyExact = new Map(), monthlyExact = new Map(), weeklyInMonth = new Map();
+    const filledMonths = new Set(), filledWeeks = new Set();
+    const key = (b, k) => `${b}|${k}`;
+    promR.rows.forEach(r => {
+      const sd = typeof r.start_date === 'string' ? r.start_date : r.start_date.toISOString().slice(0, 10);
+      const ed = typeof r.end_date === 'string' ? r.end_date : r.end_date.toISOString().slice(0, 10);
+      if (r.period_type === 'MONTHLY') {
+        filledMonths.add(sd);
+        // Only the monthly that belongs to the viewed month can drive its weeks
+        if (sd === monthStart && ed === monthEnd) {
+          monthlyExact.set(key(r.branch_id, r.kpi_id), Number(r.total_promised));
+        }
+      } else {
+        filledWeeks.add(sd);
+        if (sd === weekStart && ed === weekEnd) {
+          weeklyExact.set(key(r.branch_id, r.kpi_id), Number(r.total_promised));
+        }
+        if (range === 'month' && sd >= monthStart && sd <= monthEnd) {
+          const kk = key(r.branch_id, r.kpi_id);
+          weeklyInMonth.set(kk, (weeklyInMonth.get(kk) || 0) + Number(r.total_promised));
+        }
+      }
+    });
+
+    // CBS actuals for the visible window
+    const actR = await client.query(
+      `SELECT branch_id, kpi_id, COALESCE(SUM(amount),0)::FLOAT AS amount FROM cbs_actuals
+       WHERE branch_id = ANY($1::int[]) AND date >= $2 AND date <= $3 GROUP BY branch_id, kpi_id`,
+      [branchIds, periods.b.start, periods.b.end]);
+    const actualsMap = new Map();
+    actR.rows.forEach(r => { actualsMap.set(key(r.branch_id, r.kpi_id), Number(r.amount)); });
+
+    let actualsByDate = null;
+    if (dateParam) {
+      const dR = await client.query(`SELECT branch_id, kpi_id, COALESCE(SUM(amount),0)::FLOAT AS amount FROM cbs_actuals WHERE date=$1 GROUP BY branch_id, kpi_id`, [dateParam]);
+      actualsByDate = {};
+      dR.rows.forEach(r => {
+        actualsByDate[r.branch_id] = actualsByDate[r.branch_id] || {};
+        actualsByDate[r.branch_id][r.kpi_id] = Number(r.amount);
+      });
+    }
+
+    const branches = branchesR.rows.map(b => {
+      const plans = {}, actuals = {};
+      let locked = false;
+      kpisR.rows.forEach(k => {
+        const kk = key(b.id, k.id);
+        let val = 0;
+        if (range === 'week') {
+          if (weeklyExact.has(kk)) { val = weeklyExact.get(kk); }
+          else if (monthlyExact.has(kk)) { val = monthWD ? (monthlyExact.get(kk) * weekWD) / monthWD : 0; }
+          if (weeklyExact.has(kk) || monthlyExact.has(kk)) locked = true;
+        } else {
+          if (monthlyExact.has(kk)) { val = monthlyExact.get(kk); locked = true; }
+          else if (weeklyInMonth.has(kk)) { val = weeklyInMonth.get(kk); if (val > 0) locked = true; }
+        }
+        plans[k.id] = val;
+        actuals[k.id] = actualsMap.get(kk) || 0;
+      });
+      return {
+        branchId: b.id, branchName: b.name, areaName: b.area_name, clusterName: cluster.name,
+        plans, actuals, locked,
+      };
+    });
+
+    res.json({
+      cluster: { id: cluster.id, name: cluster.name, areaId: cluster.area_id, areaName: cluster.area_name, officerName: cluster.officer_name },
+      branches,
+      kpis: kpisR.rows.map(k => ({ id: k.id, code: k.code, name: k.name, unit: k.unit, isCurrency: k.is_currency })),
+      range, periods, periodType, date: dateParam,
+      filledMonths: [...filledMonths], filledWeeks: [...filledWeeks],
+      actualsByDate,
+    });
   } catch (e) {
-    console.error('cbs/delete', e);
+    console.error('cluster/data', e);
     res.status(500).json({ error: 'Server error' });
+  } finally {
+    client.release();
+  }
+});
+
+router.post('/cluster/plan', roleRequired('CLUSTER_OFFICER', 'AREA_CLUSTER', 'ADMIN', 'SUPER_ADMIN'), async (req, res) => {
+  const { branchId, kpiId, anchorDate, periodType, totalPromised } = req.body || {};
+  const client = await pool.connect();
+  try {
+    const me = (await client.query(`SELECT * FROM users WHERE id=$1`, [req.userId])).rows[0];
+    const targetBranchId = parseInt(branchId, 10);
+    await assertBranchInOfficerCluster(client, me, targetBranchId);
+    const kpiR = await client.query(`SELECT * FROM kpis WHERE id=$1 AND is_active=TRUE`, [kpiId]);
+    if (!kpiR.rows[0]) return res.status(400).json({ error: 'Unknown or inactive KPI' });
+    const amount = Number(totalPromised);
+    if (!Number.isFinite(amount) || amount <= 0) return res.status(400).json({ error: 'Promised amount must be greater than zero' });
+    if (!['WEEKLY', 'MONTHLY'].includes(periodType)) return res.status(400).json({ error: 'Invalid period type' });
+
+    const range = resolvePeriodRange(String(anchorDate || todayISO()), periodType);
+    const wdays = workingDaysBetween(range.startDate, range.endDate);
+    if (!wdays.length) return res.status(400).json({ error: 'The selected window has no working days' });
+
+    const dailyTarget = kpiR.rows[0].is_currency === false
+      ? Math.max(1, Math.round(amount / wdays.length))
+      : roundMoney(amount / wdays.length);
+
+    const existing = await client.query(
+      `SELECT p.* FROM promise_plans p WHERE p.branch_id=$1 AND p.kpi_id=$2 AND p.period_type=$3 AND p.start_date=$4 AND p.end_date=$5`,
+      [targetBranchId, kpiId, periodType, range.startDate, range.endDate]
+    );
+    if (existing.rows.length) {
+      return res.status(409).json({ error: 'Already submitted for this window — promises cannot be overridden.' });
+    }
+
+    const monthStart = startOfMonth(range.startDate), monthEnd = endOfMonth(range.startDate);
+    let updated = false;
+    if (periodType === 'WEEKLY') {
+      const mR = await client.query(
+        `SELECT p.* FROM promise_plans p WHERE p.branch_id=$1 AND p.kpi_id=$2 AND p.period_type='MONTHLY' AND p.start_date=$3 AND p.end_date=$4`,
+        [targetBranchId, kpiId, monthStart, monthEnd]
+      );
+      if (mR.rows.length) {
+        return res.status(409).json({ error: 'This month already has a monthly promise — weeks are derived from it.' });
+      }
+    } else {
+      const wkR = await client.query(
+        `SELECT p.* FROM promise_plans p WHERE p.branch_id=$1 AND p.kpi_id=$2 AND p.period_type='WEEKLY' AND p.start_date >= $3 AND p.start_date <= $4`,
+        [targetBranchId, kpiId, monthStart, monthEnd]
+      );
+      for (const w of wkR.rows) {
+        await client.query(`DELETE FROM promise_plans WHERE id=$1`, [w.id]);
+        await audit(client, req, 'PROMISE_PLAN_DELETED', 'promise_plans', w.id,
+          `Removed standalone weekly promise (superseded by monthly)`,
+          JSON.stringify({ total: Number(w.total_promised) }), null);
+      }
+    }
+
+    const ins = await client.query(
+      `INSERT INTO promise_plans (branch_id, kpi_id, period_type, start_date, end_date, total_promised, working_day_count, daily_target, submitted_by_user_id)
+       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9) RETURNING *`,
+      [targetBranchId, kpiId, periodType, range.startDate, range.endDate, amount, wdays.length, dailyTarget, req.userId]
+    );
+    const saved = ins.rows[0];
+    await audit(client, req, 'PROMISE_PLAN_CREATED', 'promise_plans', saved.id,
+      `New ${periodType.toLowerCase()} promise: ${amount.toLocaleString()} split into ${wdays.length} daily targets of ${dailyTarget.toLocaleString()} (Sundays excluded)`);
+
+    const full = await client.query(
+      `SELECT p.*, u.full_name AS submitted_by_name FROM promise_plans p LEFT JOIN users u ON u.id=p.submitted_by_user_id WHERE p.id=$1`,
+      [saved.id]
+    );
+    res.json({ plan: mapPlan(full.rows[0]), updated });
+  } catch (e) {
+    console.error('cluster/plan', e);
+    res.status(e.status || 500).json({ error: e.message || 'Server error' });
+  } finally {
+    client.release();
+  }
+});
+
+router.post('/cluster/actual', roleRequired('ADMIN', 'SUPER_ADMIN'), async (req, res) => {
+  const { branchId, kpiId, date, amount } = req.body || {};
+  const client = await pool.connect();
+  try {
+    const me = (await client.query(`SELECT * FROM users WHERE id=$1`, [req.userId])).rows[0];
+    const tBid = parseInt(branchId, 10);
+    const kId = parseInt(kpiId, 10);
+    await assertBranchInOfficerCluster(client, me, tBid);
+    const kpiR = await client.query(`SELECT * FROM kpis WHERE id=$1 AND is_active=TRUE`, [kId]);
+    if (!kpiR.rows[0]) return res.status(400).json({ error: 'Unknown or inactive KPI' });
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(date || '')) return res.status(400).json({ error: 'Invalid date' });
+    const amt = Number(amount);
+    if (!Number.isFinite(amt)) return res.status(400).json({ error: 'Invalid amount' });
+
+    const upd = await client.query(
+      `INSERT INTO cbs_actuals (date, branch_id, kpi_id, amount, upload_id)
+       VALUES ($1,$2,$3,$4,NULL)
+       ON CONFLICT (date, branch_id, kpi_id) DO UPDATE SET amount=EXCLUDED.amount, upload_id=NULL
+       RETURNING *`,
+      [date, tBid, kId, amt]
+    );
+    await audit(client, req, 'CBS_MANUAL_ENTRY', 'cbs_actuals', upd.rows[0].id,
+      `Manual actual ${amt.toLocaleString()} for branch ${tBid} kpi ${kId} on ${date}`);
+    res.json({ actual: { date, branchId: tBid, kpiId: kId, amount: amt } });
+  } catch (e) {
+    console.error('cluster/actual', e);
+    res.status(e.status || 500).json({ error: e.message || 'Server error' });
   } finally {
     client.release();
   }
@@ -650,6 +1315,136 @@ router.get('/audit', roleRequired('ADMIN', 'SUPER_ADMIN', 'REGIONAL_DIRECTOR'), 
   res.json({ logs: r.rows.map(mapAudit) });
 });
 
+// ================= DEMO SEED (Admin) =================
+// Generates realistic promise_plans + cbs_actuals for the CURRENT month (MONTHLY)
+// and CURRENT week (WEEKLY). Each CBS row stores a CUMULATIVE BALANCE (like the real
+// DEPOSITTT.xlsx). The promise is the INCREMENT promised for the period.
+// June baseline is NOT touched — it stays as-is.
+router.post('/demo/seed', roleRequired('ADMIN', 'SUPER_ADMIN'), async (req, res) => {
+  const client = await pool.connect();
+  try {
+    await client.query(`DELETE FROM progress_notes`);
+    await client.query(`DELETE FROM commitment_history`);
+    await client.query(`DELETE FROM cbs_actuals`);
+    await client.query(`DELETE FROM cbs_uploads`);
+    await client.query(`DELETE FROM promise_plans`);
+
+    const kpisR = await client.query(`SELECT * FROM kpis WHERE is_active=TRUE ORDER BY id`);
+    const branchesR = await client.query(`SELECT * FROM branches WHERE is_active ORDER BY id`);
+    const kpis = kpisR.rows;
+    const branches = branchesR.rows;
+    const today = todayISO();
+
+    // Stable per-branch performance profile: green (>100%), red (<60%), or mid.
+    const profile = (b, k) => {
+      const s = (b * 31 + k * 17) % 100;
+      if (s < 25) return 1.02 + (s % 10) / 100;   // 1.02 - 1.11 (green)
+      if (s < 50) return 0.45 + (s % 10) / 100;   // 0.45 - 0.54 (red)
+      return 0.82 + (s % 18) / 100;               // 0.82 - 0.99 (mid)
+    };
+
+    // Realistic opening balances per KPI type (ETB)
+    const openingBalance = (b, k) => {
+      const base = 30_000_000 + ((b * 7 + k * 13) % 47) * 10_000_000;
+      if (kpis[k - 1] && /ifb|interest\s*free/i.test(kpis[k - 1].name)) {
+        return 8_000_000 + ((b * 3 + k * 5) % 12) * 4_000_000; // IFB: 8M - 52M
+      }
+      return base; // Conventional: 30M - 500M
+    };
+
+    // Monthly growth rate per branch/kpi (0.004 - 0.025 = 0.4% - 2.5% per month)
+    const monthlyGrowthRate = (b, k) => {
+      return 0.004 + ((b * 11 + k * 7) % 21) * 0.001;
+    };
+
+    const actualsMap = {};
+
+    // Seed monthly balances + promise
+    const seedMonth = async (start, end, type) => {
+      const wdays = workingDaysBetween(start, end);
+      // Only seed up to today; anything after is not yet known
+      const days = end > today ? wdays.filter(d => d <= today) : wdays;
+      const monthWD = wdays.length;
+
+      for (const b of branches) {
+        for (let k = 0; k < kpis.length; k++) {
+          const kpi = kpis[k];
+          const f = profile(b.id, kpi.id);
+          const open = openingBalance(b.id, kpi.id);
+          const monthlyTarget = open * monthlyGrowthRate(b.id, kpi.id); // target increment for the full month
+
+          // Build daily balance series: open → open + monthlyTarget (with daily wiggle)
+          let bal = open;
+          const dailyTarget = monthlyTarget / monthWD;
+          for (let i = 0; i < days.length; i++) {
+            const d = days[i];
+            // Daily step with some randomness: mostly positive, occasionally a dip
+            const rng = (b.id * 31 + kpi.id * 17 + i * 7) % 100;
+            const dipChance = rng < 6; // ~6% chance of withdrawal/dip
+            let step = dailyTarget * (0.5 + (rng % 50) / 50); // 50%-100% of target step
+            if (dipChance) step = -(dailyTarget * (0.1 + (rng % 20) / 100)); // small withdrawal
+            bal = Math.max(0, bal + step);
+            actualsMap[`${b.id}-${kpi.id}-${d}`] = bal;
+            await client.query(
+              `INSERT INTO cbs_actuals (date, branch_id, kpi_id, amount, upload_id)
+               VALUES ($1,$2,$3,$4,NULL)
+               ON CONFLICT (date, branch_id, kpi_id) DO UPDATE SET amount=EXCLUDED.amount`,
+              [d, b.id, kpi.id, Math.round(bal)]);
+          }
+
+          // Actual increment for this period = closing balance - opening balance
+          const closingBal = actualsMap[`${b.id}-${kpi.id}-${days[days.length - 1]}`] || bal;
+          const actualInc = closingBal - open;
+          // Promised increment adjusted by performance factor
+          const promised = Math.round(actualInc / f);
+          await client.query(
+            `INSERT INTO promise_plans (branch_id, kpi_id, period_type, start_date, end_date, total_promised, working_day_count, daily_target, submitted_by_user_id)
+             VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9)`,
+            [b.id, kpi.id, type, start, end, promised, days.length, Math.round(promised / days.length), 1]);
+        }
+      }
+    };
+
+    // Seed weekly promise only (balances already in actualsMap from monthly seed)
+    const seedWeek = async (start, end, type) => {
+      const wdays = workingDaysBetween(start, end);
+      const days = end > today ? wdays.filter(d => d <= today) : wdays;
+
+      for (const b of branches) {
+        for (let k = 0; k < kpis.length; k++) {
+          const kpi = kpis[k];
+          const f = profile(b.id, kpi.id) * (0.88 + ((b.id + kpi.id) % 10) / 50); // weekly variation
+
+          // Opening balance for this week = balance on the day before the week started
+          let openBal = 0;
+          for (const d of wdays) {
+            if (d < start) openBal = actualsMap[`${b.id}-${kpi.id}-${d}`] || openBal;
+          }
+
+          const closingBal = actualsMap[`${b.id}-${kpi.id}-${days[days.length - 1]}`] || openBal;
+          const actualInc = closingBal - openBal;
+          const promised = Math.round(actualInc / f);
+          await client.query(
+            `INSERT INTO promise_plans (branch_id, kpi_id, period_type, start_date, end_date, total_promised, working_day_count, daily_target, submitted_by_user_id)
+             VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9)`,
+            [b.id, kpi.id, type, start, end, promised, days.length, Math.round(promised / days.length), 1]);
+        }
+      }
+    };
+
+    await seedMonth(startOfMonth(today), endOfMonth(today), 'MONTHLY');
+    await seedWeek(startOfWeek(today), endOfWeek(today), 'WEEKLY');
+
+    await audit(client, req, 'DEMO_SEED', 'system_settings', 'GLOBAL', 'Seeded demo promise/CBS data (balance model) for current month & week');
+    res.json({ ok: true, branches: branches.length, kpis: kpis.length });
+  } catch (e) {
+    console.error('demo/seed', e);
+    res.status(500).json({ error: 'Server error' });
+  } finally {
+    client.release();
+  }
+});
+
 // ================= DEMO RESEED (Admin) =================
 router.post('/demo/reseed', roleRequired('ADMIN', 'SUPER_ADMIN'), async (req, res) => {
   const client = await pool.connect();
@@ -666,6 +1461,269 @@ router.post('/demo/reseed', roleRequired('ADMIN', 'SUPER_ADMIN'), async (req, re
     res.status(500).json({ error: 'Server error' });
   } finally {
     client.release();
+  }
+});
+
+// ================= REGIONAL DIRECTOR DASHBOARD =================
+function addMonths(iso, n) {
+  const d = fromISODate(iso);
+  d.setMonth(d.getMonth() + n);
+  return toISODate(d);
+}
+function computePeriods(range, today) {
+  if (range === 'week') {
+    const curStart = startOfWeek(today), curEnd = endOfWeek(today);
+    return {
+      a: { label: 'Last Week', start: addDays(curStart, -7), end: addDays(curEnd, -7) },
+      b: { label: 'This Week', start: curStart, end: curEnd },
+    };
+  }
+  const curStart = startOfMonth(today), curEnd = endOfMonth(today);
+  const prev = addMonths(today, -1);
+  return {
+    a: { label: 'Last Month', start: startOfMonth(prev), end: endOfMonth(prev) },
+    b: { label: 'This Month', start: curStart, end: curEnd },
+  };
+}
+const r1 = (v) => Math.round(v * 10) / 10;
+function statusFor(pct) {
+  if (pct >= 100) return 'EXCEEDED';
+  if (pct >= 95) return 'ON_TRACK';
+  if (pct >= 80) return 'AT_RISK';
+  return 'BEHIND';
+}
+async function loadPeriodMatrix(client, start, end, periodType) {
+  const pR = await client.query(
+    `SELECT branch_id, kpi_id, COALESCE(SUM(total_promised),0)::FLOAT AS promised
+     FROM promise_plans WHERE period_type = $3 AND start_date >= $1 AND start_date <= $2
+     GROUP BY branch_id, kpi_id`, [start, end, periodType]);
+  const aR = await client.query(
+    `SELECT branch_id, kpi_id, COALESCE(SUM(amount),0)::FLOAT AS actual
+     FROM cbs_actuals WHERE date >= $1 AND date <= $2
+     GROUP BY branch_id, kpi_id`, [start, end]);
+  const map = new Map();
+  const key = (b, k) => `${b}|${k}`;
+  pR.rows.forEach(r => {
+    const k = key(r.branch_id, r.kpi_id);
+    if (!map.has(k)) map.set(k, { branchId: r.branch_id, kpiId: r.kpi_id, promised: 0, actual: 0 });
+    map.get(k).promised = Number(r.promised);
+  });
+  aR.rows.forEach(r => {
+    const k = key(r.branch_id, r.kpi_id);
+    if (!map.has(k)) map.set(k, { branchId: r.branch_id, kpiId: r.kpi_id, promised: 0, actual: 0 });
+    map.get(k).actual = Number(r.actual);
+  });
+  return map;
+}
+
+router.get('/dashboard/regional', roleRequired('REGIONAL_DIRECTOR', 'ADMIN', 'SUPER_ADMIN'), async (req, res) => {
+  try {
+    const range = req.query.range === 'week' ? 'week' : 'month';
+    const today = todayISO();
+    const periods = computePeriods(range, today);
+    const client = await pool.connect();
+    try {
+      const [areasR, clustersR, branchesR, kpisR] = await Promise.all([
+        client.query(`SELECT * FROM areas ORDER BY id`),
+        client.query(`SELECT c.*, u.full_name AS officer_name FROM clusters c LEFT JOIN users u ON u.id=c.officer_user_id ORDER BY c.id`),
+        client.query(`SELECT * FROM branches WHERE is_active ORDER BY id`),
+        client.query(`SELECT * FROM kpis WHERE is_active=TRUE ORDER BY display_order, id`),
+      ]);
+      const areas = areasR.rows;
+      const clusters = clustersR.rows;
+      const branches = branchesR.rows;
+      const kpis = kpisR.rows;
+
+      const juneR = await client.query(`SELECT branch_id, balance FROM branch_june_baseline WHERE kpi_id IS NULL AND as_of = '2026-06-30'`);
+      const juneMap = new Map(juneR.rows.map(r => [r.branch_id, Number(r.balance)]));
+      const hasJune = juneMap.size > 0;
+
+      const periodType = range === 'week' ? 'WEEKLY' : 'MONTHLY';
+      const matA = await loadPeriodMatrix(client, periods.a.start, periods.a.end, periodType);
+      const matB = await loadPeriodMatrix(client, periods.b.start, periods.b.end, periodType);
+
+      // Current value = the LATEST uploaded CBS figure per branch/kpi (a snapshot, not a period sum)
+      const latestR = await client.query(`
+        SELECT a.branch_id, a.kpi_id, a.amount FROM cbs_actuals a
+        INNER JOIN (SELECT branch_id, kpi_id, MAX(date) AS md FROM cbs_actuals GROUP BY branch_id, kpi_id) m
+        ON m.branch_id = a.branch_id AND m.kpi_id = a.kpi_id AND m.md = a.date`);
+      const latestMap = new Map();
+      latestR.rows.forEach(r => latestMap.set(`${r.branch_id}|${r.kpi_id}`, Number(r.amount)));
+      const latestCell = (branchId, kpiId) => latestMap.get(`${branchId}|${kpiId}`) || 0;
+
+      const areaById = new Map(areas.map(a => [a.id, a]));
+      const cell = (mat, branchId, kpiId) => mat.get(`${branchId}|${kpiId}`) || { promised: 0, actual: 0 };
+
+      // KPI cards — totals across all branches, per active KPI
+      const kpiCards = kpis.map(k => {
+        let pa = 0, aa = 0, pb = 0, ab = 0;
+        matA.forEach(v => { if (v.kpiId === k.id) { pa += v.promised; aa += v.actual; } });
+        matB.forEach(v => { if (v.kpiId === k.id) { pb += v.promised; ab += v.actual; } });
+        const achA = pa > 0 ? (aa / pa) * 100 : 0;
+        const achB = pb > 0 ? (ab / pb) * 100 : 0;
+        return {
+          id: k.id, code: k.code, name: k.name, unit: k.unit, isCurrency: k.is_currency,
+          a: { promised: pa, actual: aa, achievementPct: r1(achA) },
+          b: { promised: pb, actual: ab, achievementPct: r1(achB) },
+          deltaPct: r1(achB - achA),
+          status: statusFor(achB),
+        };
+      });
+
+      // Area Manager (Cluster Officer) performance — per active KPI
+      const areaManagerPerformance = clusters.map(cl => {
+        const clBranches = branches.filter(b => b.cluster_id === cl.id);
+        const kpisObj = {};
+        let juneBal = 0, curTotal = 0;
+        kpis.forEach(k => {
+          let pa = 0, aa = 0, pb = 0, ab = 0;
+          clBranches.forEach(b => {
+            const ca = cell(matA, b.id, k.id), cb = cell(matB, b.id, k.id);
+            pa += ca.promised; aa += ca.actual; pb += cb.promised; ab += cb.actual;
+            curTotal += latestCell(b.id, k.id);
+            juneBal += juneMap.get(b.id) || 0;
+          });
+          const achA = pa > 0 ? (aa / pa) * 100 : 0;
+          const achB = pb > 0 ? (ab / pb) * 100 : 0;
+          kpisObj[k.id] = { promised: pb, actual: ab, achievementPct: r1(achB), prevAchievementPct: r1(achA), prevPromised: pa, status: statusFor(achB) };
+        });
+        const growthVsJunePct = juneBal > 0 ? r1(((curTotal - juneBal) / juneBal) * 100) : 0;
+        return {
+          clusterId: cl.id, clusterName: cl.name, code: cl.code,
+          areaId: cl.area_id, areaName: areaById.get(cl.area_id)?.name || '',
+          officerUserId: cl.officer_user_id || null, officerName: cl.officer_name || '',
+          kpis: kpisObj,
+          juneBalance: juneBal, currentTotal: curTotal, growthVsJunePct,
+        };
+      });
+
+      // Underperformance by Region (Area) — per active KPI
+      const underperformanceByRegion = areas.map(ar => {
+        const arBranches = branches.filter(b => b.area_id === ar.id);
+        const kpisObj = {};
+        kpis.forEach(k => {
+          let pa = 0, aa = 0, below = 0, pb = 0;
+          arBranches.forEach(b => {
+            const c = cell(matB, b.id, k.id);
+            pa += c.promised; aa += c.actual;
+            if (c.promised > 0 && (c.actual / c.promised) * 100 < 100) below++;
+            const cp = cell(matA, b.id, k.id);
+            if (cp.promised > 0 && (cp.actual / cp.promised) * 100 < 100) pb++;
+          });
+          kpisObj[k.id] = { promised: pa, actual: aa, achievementPct: r1(pa > 0 ? (aa / pa) * 100 : 0), belowTargetCount: below, prevBelowTargetCount: pb };
+        });
+        return { areaId: ar.id, areaName: ar.name, totalBranches: arBranches.length, kpis: kpisObj };
+      });
+
+      // Top 5 below target (current period, per branch+KPI)
+      const candidates = [];
+      branches.forEach(b => {
+        kpis.forEach(k => {
+          const c = cell(matB, b.id, k.id);
+          if (c.promised > 0) {
+            const ach = (c.actual / c.promised) * 100;
+            candidates.push({
+              branchId: b.id, branchName: b.name,
+              areaName: areaById.get(b.area_id)?.name || '',
+              clusterName: clusters.find(c2 => c2.id === b.cluster_id)?.name || '',
+              kpiId: k.id, kpiName: k.name,
+              promised: c.promised, actual: c.actual, achievementPct: r1(ach),
+            });
+          }
+        });
+      });
+      candidates.sort((x, y) => x.achievementPct - y.achievementPct);
+      const top5BelowTarget = candidates.slice(0, 5);
+
+      // Distributions (current + previous period) — per KPI achievement buckets
+      const distributions = {};
+      const distributionsPrev = {};
+      kpis.forEach(k => {
+        const buckets = [
+          { bucket: '0-50%', count: 0 }, { bucket: '50-80%', count: 0 },
+          { bucket: '80-100%', count: 0 }, { bucket: '100%+', count: 0 },
+        ];
+        const bucketsPrev = [
+          { bucket: '0-50%', count: 0 }, { bucket: '50-80%', count: 0 },
+          { bucket: '80-100%', count: 0 }, { bucket: '100%+', count: 0 },
+        ];
+        branches.forEach(b => {
+          const c = cell(matB, b.id, k.id);
+          if (c.promised > 0) {
+            const ach = (c.actual / c.promised) * 100;
+            if (ach < 50) buckets[0].count++;
+            else if (ach < 80) buckets[1].count++;
+            else if (ach < 100) buckets[2].count++;
+            else buckets[3].count++;
+          }
+          const cp = cell(matA, b.id, k.id);
+          if (cp.promised > 0) {
+            const ach = (cp.actual / cp.promised) * 100;
+            if (ach < 50) bucketsPrev[0].count++;
+            else if (ach < 80) bucketsPrev[1].count++;
+            else if (ach < 100) bucketsPrev[2].count++;
+            else bucketsPrev[3].count++;
+          }
+        });
+        distributions[k.id] = buckets;
+        distributionsPrev[k.id] = bucketsPrev;
+      });
+
+      // Per-branch performance (current vs previous) for the detailed table
+      const branchPerformance = branches.map(b => {
+        const kpisObj = {};
+        let curTotal = 0;
+        kpis.forEach(k => {
+          const ca = cell(matB, b.id, k.id);
+          const cp = cell(matA, b.id, k.id);
+          const curAch = ca.promised > 0 ? (ca.actual / ca.promised) * 100 : 0;
+          const prevAch = cp.promised > 0 ? (cp.actual / cp.promised) * 100 : 0;
+          curTotal += latestCell(b.id, k.id);
+          kpisObj[k.id] = {
+            current: { promised: ca.promised, actual: ca.actual, achievementPct: r1(curAch), status: statusFor(curAch) },
+            previous: { promised: cp.promised, actual: cp.actual, achievementPct: r1(prevAch), status: statusFor(prevAch) },
+          };
+        });
+        const juneBalance = juneMap.get(b.id) || 0;
+        const growthVsJunePct = juneBalance > 0 ? r1(((curTotal - juneBalance) / juneBalance) * 100) : 0;
+        return {
+          branchId: b.id, branchName: b.name,
+          areaId: b.area_id, areaName: areaById.get(b.area_id)?.name || '',
+          clusterId: b.cluster_id, clusterName: clusters.find(c => c.id === b.cluster_id)?.name || '',
+          kpis: kpisObj,
+          juneBalance, currentTotal: curTotal, growthVsJunePct,
+        };
+      });
+
+      const belowJune = branchPerformance
+        .filter(b => b.juneBalance > 0 && b.growthVsJunePct < 0)
+        .map(b => ({
+          branchId: b.branchId, branchName: b.branchName,
+          areaName: b.areaName, clusterName: b.clusterName,
+          juneBalance: b.juneBalance, currentTotal: b.currentTotal, growthVsJunePct: b.growthVsJunePct,
+        }))
+        .sort((x, y) => x.growthVsJunePct - y.growthVsJunePct);
+      const top5BelowJune = belowJune.slice(0, 5);
+
+      res.json({
+        range,
+        periods,
+        hasJune,
+        kpis: kpiCards,
+        areaManagerPerformance,
+        underperformanceByRegion,
+        branchPerformance,
+        top5BelowTarget,
+        top5BelowJune,
+        distributions,
+        distributionsPrev,
+      });
+    } finally {
+      client.release();
+    }
+  } catch (e) {
+    console.error('dashboard/regional', e);
+    res.status(500).json({ error: 'Server error' });
   }
 });
 

@@ -20,6 +20,7 @@ export interface User {
   assignedBranchId?: number;
   phone?: string;
   avatarUrl?: string;
+  profilePicture?: string;
 }
 
 export interface Area {
@@ -30,6 +31,8 @@ export interface Area {
   managerName: string;
   branchCount: number;
   description?: string;
+  isActive?: boolean;
+  managerPhoto?: string;
 }
 
 export interface Cluster {
@@ -40,6 +43,8 @@ export interface Cluster {
   officerUserId: number;
   officerName: string;
   branchCount: number;
+  isActive?: boolean;
+  officerPhoto?: string;
 }
 
 export interface Branch {
@@ -54,6 +59,7 @@ export interface Branch {
   managerName: string;
   managerPhone: string;
   isActive: boolean;
+  managerPhoto?: string;
 }
 
 export type KpiCategory = 'Deposit' | 'Credit & Loans' | 'Customer & Growth' | 'Digital Banking' | 'Operations';

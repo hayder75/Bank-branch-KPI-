@@ -160,9 +160,15 @@ export const PromiseTrackerView: React.FC = () => {
           />
         </div>
         {[
-          { value: kpiFilter, set: setKpiFilter, options: activeKpis.map(k => ({ v: k.id as any, l: k.code })) },
-          ...(isExec ? [{ value: areaFilter, set: setAreaFilter, options: areas.map(a => ({ v: a.id as any, l: a.name.replace(' Area', '') })) }] : []),
-          ...(isExec ? [{ value: clusterFilter, set: setClusterFilter, options: clusters.map(c => ({ v: c.id as any, l: c.name.replace(' Cluster', '') })) }] : []),
+          { allLabel: 'All KPIs', value: kpiFilter, set: setKpiFilter, options: activeKpis.map(k => ({ v: k.id as any, l: k.code })) },
+          ...(isExec ? [{ allLabel: 'All Areas', value: areaFilter, set: setAreaFilter, options: areas.map(a => ({ v: a.id as any, l: a.name.replace(' Area', '') })) }] : []),
+          ...(isExec || isAreaMgr
+            ? [{
+                allLabel: isAreaMgr ? 'All Clusters' : 'All Clusters',
+                value: clusterFilter, set: setClusterFilter,
+                options: (isAreaMgr ? clusters.filter(c => c.areaId === currentUser.assignedAreaId) : clusters).map(c => ({ v: c.id as any, l: c.name.replace(' Cluster', '') })),
+              }]
+            : []),
         ].map((sel, i) => (
           <div key={i} className="relative">
             <select
@@ -170,7 +176,7 @@ export const PromiseTrackerView: React.FC = () => {
               onChange={e => sel.set(e.target.value === 'ALL' ? 'ALL' : parseInt(e.target.value, 10))}
               className="w-full appearance-none bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg pl-3 pr-7 py-2 text-xs font-semibold cursor-pointer"
             >
-              <option value="ALL">{i === 0 ? 'All KPIs' : i === 1 ? 'All Areas' : 'All Clusters'}</option>
+              <option value="ALL">{sel.allLabel}</option>
               {sel.options.map(o => <option key={o.v} value={o.v}>{o.l}</option>)}
             </select>
             <ChevronDown className="w-3 h-3 absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none" />
